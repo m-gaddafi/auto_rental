@@ -1,0 +1,7 @@
+unit: rent-ledger
+commit: false
+candidate_splits:
+  - id: "apps/masterlog/services.py:82-104"
+    drivers: [concern_split, data_ownership_split]
+    rationale: "Sheet aggregation can be separated from unit presentation and HTTP serialization, but the canonical monthly calculations must remain behaviorally identical."
+    source_slice: {file: "apps/masterlog/services.py", lines: [82, 104]}

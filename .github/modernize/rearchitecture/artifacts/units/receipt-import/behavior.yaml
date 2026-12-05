@@ -1,0 +1,38 @@
+unit: receipt-import
+side_effects:
+  - source_loc: "apps/payments/api.py:89"
+    effect: "Create RawPayment rows for new transaction IDs."
+    must_preserve: true
+  - source_loc: "apps/payments/api.py:114"
+    effect: "Enrich an existing RawPayment with recipient_name or balance without reopening allocations."
+    must_preserve: true
+branches:
+  - source_loc: "apps/payments/api.py:38"
+    condition: "Uploaded file is provided"
+    behavior: "Parse .xlsx or .docx and return previews."
+    must_preserve: true
+  - source_loc: "apps/payments/api.py:38"
+    condition: "raw_text is provided"
+    behavior: "Parse one or more TxnID-delimited MTN blocks."
+    must_preserve: true
+  - source_loc: "apps/payments/api.py:105"
+    condition: "transaction_id already exists"
+    behavior: "Skip the duplicate and optionally add missing recipient/balance fields."
+    must_preserve: true
+  - source_loc: "apps/payments/api.py:134"
+    condition: "No explicit matched unit exists"
+    behavior: "Match active unit by sender phone, then by monthly-rate proximity of +/- 1000."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/payments/api.py:38"
+    trigger: "No text/file or unsupported/invalid file"
+    outcome: "400 parsing or missing-input detail"
+    contract: "HTTP 400 detail"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/payments/api.py:89"
+    scope: "Each import loop creates/saves payments; no explicit whole-import transaction."
+    isolation: "database default"
+    must_preserve: false

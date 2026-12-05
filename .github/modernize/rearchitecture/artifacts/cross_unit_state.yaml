@@ -1,0 +1,57 @@
+flows:
+  - name: authenticated-session
+    medium: session
+    key: "django.contrib.auth user session"
+    writer:
+      unit: authentication
+      source_loc: "accounts/api.py:16"
+    reader:
+      unit: properties-units
+      source_loc: "apps/units/api.py:13"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "After login, protected property/unit requests identify the same authenticated user."
+    notes: "Session login is checked by IsManagerOrAdmin."
+  - name: receipt-matches-unit
+    medium: database
+    key: "RawPayment.matched_unit_id"
+    writer:
+      unit: receipt-import
+      source_loc: "apps/payments/api.py:147"
+    reader:
+      unit: payment-confirmation
+      source_loc: "apps/confirmations/api.py:52"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "An imported matched unit remains visible in pending confirmations."
+    notes: "The payment-to-unit association is persisted, not request scoped."
+  - name: confirmed-payment-status
+    medium: database
+    key: "RawPayment.status"
+    writer:
+      unit: payment-confirmation
+      source_loc: "apps/confirmations/api.py:121"
+    reader:
+      unit: payment-verification
+      source_loc: "apps/confirmations/api.py:128"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "After allocation, payment status is manager_reviewed and appears in verification review."
+    notes: "Pending verification reads confirmations, while payment status tracks manager/admin stages."
+  - name: verification-to-ledger
+    medium: database
+    key: "Confirmation -> MasterLogEntry"
+    writer:
+      unit: payment-verification
+      source_loc: "apps/confirmations/api.py:142"
+    reader:
+      unit: rent-ledger
+      source_loc: "apps/masterlog/services.py:82"
+    pairing: matched
+    must_preserve: true
+    must_confirm: null
+    verification_hint: "Verifying a confirmation creates one master-log row per allocation and updates rent-sheet totals."
+    notes: "sync_master_log replaces existing rows for the payment before rebuilding allocations."

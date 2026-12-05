@@ -1,0 +1,7 @@
+unit: authentication
+commit: false
+candidate_splits:
+  - id: "accounts/api.py:16-43"
+    drivers: [concern_split]
+    rationale: "Login, session creation, and current-user response can be separated from manager administration if design wants role-management isolation."
+    source_slice: {file: "accounts/api.py", lines: [16, 43]}

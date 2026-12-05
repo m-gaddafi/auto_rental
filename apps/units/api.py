@@ -24,12 +24,12 @@ class UnitViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Unit.objects.all().select_related('property').order_by('unit_id')
         
-        # Status filtering
+        # Occupancy controls the user-facing occupied/vacant status.
         status_param = self.request.query_params.get('status')
-        if status_param == 'active':
-            qs = qs.filter(is_active=True)
-        elif status_param == 'inactive':
-            qs = qs.filter(is_active=False)
+        if status_param in ('occupied', 'active'):
+            qs = qs.filter(is_occupied=True)
+        elif status_param in ('vacant', 'inactive'):
+            qs = qs.filter(is_occupied=False)
 
         property_id = self.request.query_params.get('property_id')
         if property_id:
@@ -44,12 +44,14 @@ class UnitViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post', 'patch'])
     def toggle_status(self, request, pk=None):
         unit = self.get_object()
-        new_status = request.data.get('is_active')
+        new_status = request.data.get('is_occupied', request.data.get('is_active'))
         if new_status is not None:
-            unit.is_active = bool(new_status)
+            if isinstance(new_status, str):
+                new_status = new_status.strip().lower() in {'1', 'true', 'yes', 'on'}
+            unit.is_occupied = bool(new_status)
         else:
-            unit.is_active = not unit.is_active
-        unit.save(update_fields=['is_active'])
+            unit.is_occupied = not unit.is_occupied
+        unit.save(update_fields=['is_occupied'])
         return Response(self.get_serializer(unit).data)
 
 
@@ -84,6 +86,7 @@ def api_rent_sheet(request):
                 'total_paid': float(u.total_paid),
                 'current_balance': float(u.current_balance),
                 'is_active': u.is_active,
+                'is_occupied': u.is_occupied,
             },
             'cells': [{'amount': float(c['amount']), 'state': c['state']} for c in r['cells']],
         })

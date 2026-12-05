@@ -13,7 +13,8 @@ import {
 
 export default function DashboardView({
   stats,
-  setActiveTab
+  setActiveTab,
+  currentUser
 }) {
   const formatCurrency = (val) => {
     return new Intl.NumberFormat('en-UG', {
@@ -44,7 +45,7 @@ export default function DashboardView({
           borderRadius: '50%',
           background: 'radial-gradient(circle, rgba(99, 102, 241, 0.25) 0%, transparent 70%)',
           pointerEvents: 'none'
-        }} />
+        }} />,
 
         <div style={{
           display: 'flex',
@@ -86,7 +87,7 @@ export default function DashboardView({
       </div>
 
       {/* Rejected Confirmations Alert (if any) */}
-      {rejectedConfirmations.length > 0 && (
+      {currentUser?.role === 'manager' && rejectedConfirmations.length > 0 && (
         <div style={{
           padding: '18px 24px',
           background: 'rgba(244, 63, 94, 0.12)',
@@ -316,7 +317,7 @@ export default function DashboardView({
               background: 'rgba(255, 255, 255, 0.02)',
               border: '1px solid var(--border-subtle)'
             }}>
-              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Active Rental Units</span>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Occupied Rental Units</span>
               <span style={{ fontWeight: 700, fontSize: '1.1rem' }}>{stats?.unit_count || 0}</span>
             </div>
 

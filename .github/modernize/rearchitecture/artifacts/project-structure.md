@@ -1,0 +1,52 @@
+# Project Structure
+
+- Project type: fullstack monolith
+- Backend: Django 5 REST application with server-rendered Django templates retained as traditional views
+- Frontend: React 19 single-page application built by Vite 8 and served from Django's `frontend/dist`
+- Primary runtime entrypoints:
+  - `manage.py` — Django CLI
+  - `project/wsgi.py` — WSGI application
+  - `project/urls.py:10` — Django route table
+  - `frontend/src/main.jsx` — React entrypoint
+  - `frontend/src/App.jsx:11` — authenticated SPA shell and tab routing
+- Top-level modules:
+  - `accounts` — custom user, authentication, role-based permissions
+  - `apps.units` — properties and rental units
+  - `apps.payments` — raw receipt parsing/import
+  - `apps.confirmations` — manager allocation and admin verification
+  - `apps.masterlog` — verified ledger and rent sheet accounting
+- Layer structure:
+  - Django models and migrations
+  - DRF viewsets/function endpoints
+  - DRF serializers
+  - Django permissions
+  - Frontend components and a shared `api` client
+  - Shared master-log service used by confirmations and rent-sheet reporting
+- First-party source file counts (excluding migrations and Python bytecode):
+  - `project/`: 8 Python files
+  - `accounts/`: 11 Python files
+  - `apps/units/`: 9 Python files
+  - `apps/payments/`: 10 Python files
+  - `apps/confirmations/`: 9 Python files
+  - `apps/masterlog/`: 9 Python files
+  - `frontend/src/`: 18 JSX, 1 JavaScript, 2 CSS, and 3 asset files
+- Functional areas:
+  - Authentication and role management
+  - Dashboard statistics
+  - Property and unit management
+  - Receipt text/file parsing and import
+  - Payment allocation
+  - Verification and rejection
+  - Monthly rent ledger
+  - Master-log history API
+- Deployment shape:
+  - Django serves API and SPA routes
+  - Vite build output is under `frontend/dist`
+  - SQLite is used locally; PostgreSQL is selected by `DATABASE_URL` or `POSTGRES_URL`
+- Configuration files:
+  - `requirements.txt` — Python package ranges/pins
+  - `project/settings.py` — installed apps, middleware, auth, database, locale, CORS/CSRF, and DRF defaults
+  - `project/urls.py` and `project/api_urls.py` — web and API routes
+  - `project/wsgi.py` — WSGI application object
+  - `frontend/package.json` and `frontend/vite.config.js` — frontend scripts/dependencies and Vite configuration
+  - `vercel.json` and `VERCEL_DEPLOYMENT.md` — Vercel build/deployment settings and database migration procedure

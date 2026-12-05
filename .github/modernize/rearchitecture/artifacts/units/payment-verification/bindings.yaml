@@ -1,0 +1,21 @@
+unit: payment-verification
+bindings:
+  - type: route-declaration
+    name: "api_pending_verifications"
+    source_loc: "project/api_urls.py:45"
+    target: "GET /api/confirmations/verifications/"
+    must_appear_in_target: true
+    notes: "Admin-only."
+  - type: route-declaration
+    name: "api_verify_confirmation"
+    source_loc: "project/api_urls.py:46"
+    target: "POST /api/confirmations/<id>/verify/"
+    must_appear_in_target: true
+    notes: "Admin-only and transactional."
+  - type: route-declaration
+    name: "api_reject_confirmation"
+    source_loc: "project/api_urls.py:47"
+    target: "POST /api/confirmations/<id>/reject/"
+    must_appear_in_target: true
+    notes: "Admin-only; rejection comment is required."
+runtime_config: []

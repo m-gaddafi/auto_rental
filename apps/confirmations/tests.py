@@ -68,7 +68,7 @@ class PaymentAllocationTest(TestCase):
         self.assertEqual(MasterLogEntry.objects.filter(payment=payment).count(), 2)
 
     def test_confirmation_form_only_allows_active_units(self):
-        active_unit = Unit.objects.create(unit_id='U-101', is_active=True)
+        active_unit = Unit.objects.create(unit_id='U-101', is_occupied=True)
         inactive_unit = Unit.objects.create(unit_id='U-102', is_active=False)
 
         form = ConfirmationForm(
@@ -146,7 +146,7 @@ class PaymentAllocationTest(TestCase):
         self.assertEqual(set(statuses), {'full'})
 
     def test_manager_comment_is_optional_on_confirmation_form(self):
-        unit = Unit.objects.create(unit_id='U-101')
+        unit = Unit.objects.create(unit_id='U-101', is_occupied=True)
         form = ConfirmationForm(
             data={
                 'payment_id': 1,

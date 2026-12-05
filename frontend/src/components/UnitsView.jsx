@@ -23,7 +23,7 @@ export default function UnitsView({
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedProperty, setSelectedProperty] = useState('');
-  const [statusFilter, setStatusFilter] = useState(''); // '' | 'active' | 'inactive'
+  const [statusFilter, setStatusFilter] = useState(''); // '' | 'occupied' | 'vacant'
 
   // Edit modal
   const [editingUnit, setEditingUnit] = useState(null);
@@ -171,19 +171,19 @@ export default function UnitsView({
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter('active')}
-            className={`btn btn-sm ${statusFilter === 'active' ? 'btn-emerald' : 'btn-secondary'}`}
+            onClick={() => setStatusFilter('occupied')}
+            className={`btn btn-sm ${statusFilter === 'occupied' ? 'btn-emerald' : 'btn-secondary'}`}
             style={{ padding: '5px 10px', fontSize: '0.78rem' }}
           >
-            Active Only
+            Occupied Only
           </button>
           <button
             type="button"
-            onClick={() => setStatusFilter('inactive')}
-            className={`btn btn-sm ${statusFilter === 'inactive' ? 'btn-danger' : 'btn-secondary'}`}
+            onClick={() => setStatusFilter('vacant')}
+            className={`btn btn-sm ${statusFilter === 'vacant' ? 'btn-danger' : 'btn-secondary'}`}
             style={{ padding: '5px 10px', fontSize: '0.78rem' }}
           >
-            Inactive Only
+            Vacant Only
           </button>
         </div>
 
@@ -210,20 +210,19 @@ export default function UnitsView({
                 <th style={{ padding: '14px 18px', color: 'var(--text-secondary)', fontWeight: 600, textAlign: 'right' }}>Total Paid</th>
                 <th style={{ padding: '14px 18px', color: 'var(--text-secondary)', fontWeight: 600, textAlign: 'right' }}>Balance</th>
                 <th style={{ padding: '14px 18px', color: 'var(--text-secondary)', fontWeight: 600, textAlign: 'center' }}>Occupancy</th>
-                <th style={{ padding: '14px 18px', color: 'var(--text-secondary)', fontWeight: 600, textAlign: 'center' }}>Operational</th>
                 <th style={{ padding: '14px 18px', color: 'var(--text-secondary)', fontWeight: 600, textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>
                     Loading rental units...
                   </td>
                 </tr>
               ) : units.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
                     No rental units found matching your search.
                   </td>
                 </tr>
@@ -235,7 +234,7 @@ export default function UnitsView({
                       key={unit.id}
                       style={{
                         borderBottom: '1px solid var(--border-subtle)',
-                        opacity: unit.is_active ? 1 : 0.65,
+                        opacity: unit.is_occupied ? 1 : 0.65,
                       }}
                     >
                       <td style={{ padding: '14px 18px', fontWeight: 700, color: '#ffffff' }}>
@@ -283,12 +282,6 @@ export default function UnitsView({
                         >
                           {unit.is_occupied ? 'Occupied' : 'Vacant'}
                         </button>
-                      </td>
-                      <td style={{ padding: '14px 18px', textAlign: 'center' }}>
-                        <span className={`badge ${unit.is_active ? 'badge-emerald' : 'badge-rose'}`} style={{ padding: '4px 10px' }}>
-                          <span className={`pulse-dot ${unit.is_active ? 'pulse-emerald' : ''}`} style={{ background: unit.is_active ? '#10b981' : '#f43f5e' }} />
-                          <span>{unit.is_active ? 'Active' : 'Inactive'}</span>
-                        </span>
                       </td>
                       <td style={{ padding: '14px 18px', textAlign: 'right' }}>
                         <button

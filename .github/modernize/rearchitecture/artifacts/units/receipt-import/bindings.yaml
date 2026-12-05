@@ -1,0 +1,21 @@
+unit: receipt-import
+bindings:
+  - type: route-declaration
+    name: "RawPaymentViewSet"
+    source_loc: "project/api_urls.py:25"
+    target: "GET /api/payments/"
+    must_appear_in_target: true
+    notes: "Read-only list with status and search filters."
+  - type: route-declaration
+    name: "api_parse_payments"
+    source_loc: "project/api_urls.py:39"
+    target: "POST /api/payments/parse/"
+    must_appear_in_target: true
+    notes: "Accepts multipart file or raw_text JSON."
+  - type: route-declaration
+    name: "api_import_payments"
+    source_loc: "project/api_urls.py:40"
+    target: "POST /api/payments/import/"
+    must_appear_in_target: true
+    notes: "Accepts transactions array."
+runtime_config: []

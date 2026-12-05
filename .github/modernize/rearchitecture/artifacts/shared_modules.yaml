@@ -1,0 +1,251 @@
+modules:
+  - name: custom-user
+    kind: dto
+    source_loc: "accounts/models.py:4"
+    used_by_units: [authentication, dashboard]
+    fields:
+      - name: role
+        type: str
+      - name: is_staff
+        type: bool
+      - name: is_superuser
+        type: bool
+      - name: is_active
+        type: bool
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Role and authentication state are used beyond Django's base user fields; preserve serialized role/is_staff semantics."
+  - name: django-auth-session
+    kind: store
+    source_loc: "project/settings.py:113"
+    used_by_units: [authentication, properties-units, receipt-import, payment-confirmation, payment-verification, dashboard, rent-ledger, master-log-history]
+    fields:
+      - name: authenticate
+        type: callable
+      - name: login
+        type: callable
+      - name: logout
+        type: callable
+      - name: is_authenticated
+        type: bool
+      - name: role
+        type: str
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Django session identity and role checks are shared across protected endpoints."
+  - name: property
+    kind: dto
+    source_loc: "apps/units/models.py:7"
+    used_by_units: [properties-units, rent-ledger, dashboard, master-log-history]
+    fields:
+      - name: id
+        type: int
+      - name: name
+        type: str
+      - name: is_active
+        type: bool
+      - name: units
+        type: "RelatedManager[Unit]"
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Preserve property-name and unit-count API behavior."
+  - name: unit
+    kind: dto
+    source_loc: "apps/units/models.py:18"
+    used_by_units: [properties-units, receipt-import, payment-confirmation, payment-verification, dashboard, rent-ledger, master-log-history]
+    fields:
+      - name: id
+        type: int
+      - name: property
+        type: Property
+      - name: unit_id
+        type: str
+      - name: tenant_name
+        type: str
+      - name: tenant_phone
+        type: str
+      - name: monthly_rate
+        type: Decimal
+      - name: is_active
+        type: bool
+      - name: is_occupied
+        type: bool
+      - name: total_paid
+        type: Decimal
+      - name: current_balance
+        type: Decimal
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Occupancy, eligibility, and balance properties are externally observable."
+  - name: raw-payment
+    kind: dto
+    source_loc: "apps/payments/models.py:5"
+    used_by_units: [receipt-import, payment-confirmation, payment-verification, dashboard]
+    fields:
+      - name: id
+        type: int
+      - name: transaction_id
+        type: str
+      - name: payment_date
+        type: date
+      - name: payment_time
+        type: time
+      - name: sender_name
+        type: str
+      - name: recipient_name
+        type: str
+      - name: sender_phone
+        type: str
+      - name: amount
+        type: Decimal
+      - name: balance
+        type: Decimal
+      - name: raw_text
+        type: str
+      - name: matched_unit
+        type: Unit
+      - name: status
+        type: str
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Preserve status transitions and duplicate-import behavior."
+  - name: confirmation
+    kind: dto
+    source_loc: "apps/confirmations/models.py:10"
+    used_by_units: [payment-confirmation, payment-verification, dashboard]
+    fields:
+      - name: payment
+        type: RawPayment
+      - name: selected_unit
+        type: Unit
+      - name: confirmation_comment
+        type: str
+      - name: confirmed_by
+        type: str
+      - name: verification_status
+        type: str
+      - name: rejection_comment
+        type: str
+      - name: verified_by
+        type: str
+      - name: verified_at
+        type: datetime
+      - name: allocations
+        type: "RelatedManager[PaymentAllocation]"
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "The confirmation object joins payment, allocation, and verification audit state."
+  - name: payment-allocation
+    kind: dto
+    source_loc: "apps/confirmations/models.py:71"
+    used_by_units: [payment-confirmation, payment-verification]
+    fields:
+      - name: confirmation
+        type: Confirmation
+      - name: unit
+        type: Unit
+      - name: amount
+        type: Decimal
+      - name: allocation_tag
+        type: str
+      - name: payment_month
+        type: str
+      - name: payment_year
+        type: int
+      - name: comment
+        type: str
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Allocation month/year and amount are the source for master-log period accounting."
+  - name: master-log-entry
+    kind: dto
+    source_loc: "apps/masterlog/models.py:9"
+    used_by_units: [dashboard, rent-ledger, master-log-history, payment-verification]
+    fields:
+      - name: payment
+        type: RawPayment
+      - name: unit
+        type: Unit
+      - name: tenant_name
+        type: str
+      - name: amount_paid
+        type: Decimal
+      - name: status
+        type: str
+      - name: payment_status
+        type: str
+      - name: payment_month
+        type: str
+      - name: payment_year
+        type: int
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Canonical verified accounting row; dashboard and rent sheet aggregate it."
+  - name: confirmation-api
+    kind: utility
+    source_loc: "apps/confirmations/api.py:21"
+    used_by_units: [payment-confirmation, payment-verification]
+    fields:
+      - name: api_pending_confirmations
+        type: "Response(request)"
+      - name: api_create_confirmation
+        type: "Response(request)"
+      - name: api_pending_verifications
+        type: "Response(request)"
+      - name: api_verify_confirmation
+        type: "Response(request, confirmation_id)"
+      - name: api_reject_confirmation
+        type: "Response(request, confirmation_id)"
+    god_class: false
+    split_candidate: false
+    migration_strategy: split
+    notes: "One route module currently implements both manager allocation and admin verification entry points."
+  - name: masterlog-api
+    kind: utility
+    source_loc: "apps/masterlog/api.py:18"
+    used_by_units: [dashboard, master-log-history]
+    fields:
+      - name: api_dashboard_stats
+        type: "Response(request)"
+      - name: api_master_log
+        type: "Response(request)"
+    god_class: false
+    split_candidate: false
+    migration_strategy: split
+    notes: "The module contains separate dashboard and master-log read APIs."
+  - name: master-log-service
+    kind: utility
+    source_loc: "apps/masterlog/services.py:18"
+    used_by_units: [rent-ledger, payment-verification]
+    fields:
+      - name: sync_master_log
+        type: "callable(Confirmation)"
+      - name: build_rent_sheet
+        type: "callable(year, property_obj)"
+    god_class: false
+    split_candidate: false
+    migration_strategy: wrap
+    notes: "Shared accounting functions create verified ledger rows and calculate rent-sheet views."
+  - name: units-api
+    kind: utility
+    source_loc: "apps/units/api.py:13"
+    used_by_units: [properties-units, rent-ledger]
+    fields:
+      - name: PropertyViewSet
+        type: "ModelViewSet[Property]"
+      - name: UnitViewSet
+        type: "ModelViewSet[Unit]"
+      - name: api_rent_sheet
+        type: "Response(request)"
+    god_class: false
+    split_candidate: false
+    migration_strategy: split
+    notes: "Property/unit CRUD and rent-sheet API routes share one route module."

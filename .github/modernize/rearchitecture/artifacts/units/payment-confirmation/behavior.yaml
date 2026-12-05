@@ -1,0 +1,34 @@
+unit: payment-confirmation
+side_effects:
+  - source_loc: "apps/confirmations/api.py:100"
+    effect: "Create Confirmation and one PaymentAllocation per submitted unit row."
+    must_preserve: true
+  - source_loc: "apps/confirmations/api.py:121"
+    effect: "Set payment matched_unit and status manager_reviewed."
+    must_preserve: true
+branches:
+  - source_loc: "apps/confirmations/api.py:61"
+    condition: "allocations array is empty"
+    behavior: "Return 400 requiring at least one allocation."
+    must_preserve: true
+  - source_loc: "apps/confirmations/api.py:69"
+    condition: "Unit is missing or inactive"
+    behavior: "Return 400 unit-not-found detail."
+    must_preserve: true
+  - source_loc: "apps/confirmations/api.py:90"
+    condition: "Allocation sum differs from payment amount"
+    behavior: "Return 400 with exact UGX total mismatch detail."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/confirmations/api.py:52"
+    trigger: "payment_id is absent"
+    outcome: "400 payment_id required"
+    contract: "HTTP 400 detail"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/confirmations/api.py:100"
+    scope: "Confirmation and all PaymentAllocation rows plus payment status/matched-unit updates are atomic."
+    isolation: "database default"
+    must_preserve: true

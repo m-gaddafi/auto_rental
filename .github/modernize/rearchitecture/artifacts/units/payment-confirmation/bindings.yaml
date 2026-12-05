@@ -1,0 +1,15 @@
+unit: payment-confirmation
+bindings:
+  - type: route-declaration
+    name: "api_pending_confirmations"
+    source_loc: "project/api_urls.py:43"
+    target: "GET /api/confirmations/pending/"
+    must_appear_in_target: true
+    notes: "Returns manual payments with rejected confirmation history."
+  - type: route-declaration
+    name: "api_create_confirmation"
+    source_loc: "project/api_urls.py:44"
+    target: "POST /api/confirmations/"
+    must_appear_in_target: true
+    notes: "Manager-or-admin protected."
+runtime_config: []

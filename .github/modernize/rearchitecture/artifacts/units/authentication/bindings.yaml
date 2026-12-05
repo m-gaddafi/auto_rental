@@ -1,0 +1,33 @@
+unit: authentication
+bindings:
+  - type: route-declaration
+    name: "api_login"
+    source_loc: "project/api_urls.py:29"
+    target: "POST /api/auth/login/"
+    must_appear_in_target: true
+    notes: "AllowAny login endpoint."
+  - type: route-declaration
+    name: "api_logout"
+    source_loc: "project/api_urls.py:30"
+    target: "POST /api/auth/logout/"
+    must_appear_in_target: true
+    notes: "Session logout endpoint."
+  - type: route-declaration
+    name: "api_me"
+    source_loc: "project/api_urls.py:31"
+    target: "GET /api/auth/me/"
+    must_appear_in_target: true
+    notes: "AllowAny success-shaped authentication check."
+  - type: route-declaration
+    name: "api_create_manager"
+    source_loc: "project/api_urls.py:32"
+    target: "POST /api/auth/create-manager/"
+    must_appear_in_target: true
+    notes: "IsAdmin protected."
+runtime_config:
+  - key: SESSION_COOKIE_AGE
+    source_loc: "project/settings.py:113"
+    source: code
+    default_value: "86400"
+    must_appear_in_target: true
+    notes: "Session lifetime is 24 hours."

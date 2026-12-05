@@ -1,0 +1,36 @@
+unit: rent-ledger
+side_effects: []
+branches:
+  - source_loc: "apps/units/api.py:58"
+    condition: "year query is missing or invalid"
+    behavior: "Use date.today().year."
+    must_preserve: true
+  - source_loc: "apps/units/api.py:70"
+    condition: "property_id is supplied"
+    behavior: "Limit rows to that property or return 404."
+    must_preserve: true
+  - source_loc: "apps/masterlog/services.py:99"
+    condition: "Monthly amount >= monthly_rate and amount > 0"
+    behavior: "Mark paid-full."
+    must_preserve: true
+  - source_loc: "apps/masterlog/services.py:99"
+    condition: "Monthly amount > 0 but below monthly_rate"
+    behavior: "Mark paid-partial."
+    must_preserve: true
+  - source_loc: "apps/masterlog/services.py:99"
+    condition: "Monthly amount is zero"
+    behavior: "Mark not-paid."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/units/api.py:70"
+    trigger: "Invalid property_id"
+    outcome: "404 not found"
+    contract: "Django get_object_or_404"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/masterlog/services.py:82"
+    scope: "Read-only aggregate queries; no transaction."
+    isolation: "database default"
+    must_preserve: false

@@ -248,6 +248,7 @@ export default function App() {
             <DashboardView
               stats={stats}
               setActiveTab={setActiveTab}
+              currentUser={currentUser}
             />
           )}
 

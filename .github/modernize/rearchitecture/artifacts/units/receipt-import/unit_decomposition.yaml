@@ -1,0 +1,7 @@
+unit: receipt-import
+commit: false
+candidate_splits:
+  - id: "apps/payments/utils.py:1-250"
+    drivers: [concern_split, reuse_split]
+    rationale: "File/text parsing is independent of persistence and unit matching, so it is a candidate reusable parser component."
+    source_slice: {file: "apps/payments/utils.py", lines: [1, 250]}

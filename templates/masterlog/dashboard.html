@@ -39,7 +39,7 @@
   <div class="col-md-4">
     <div class="card border-success">
       <div class="card-body">
-        <h5 class="card-title">Active units</h5>
+        <h5 class="card-title">Occupied units</h5>
         <p class="display-6">{{ unit_count }}</p>
         <a href="{% url 'units_dashboard' %}" class="btn btn-success btn-sm">Manage units</a>
       </div>
@@ -72,7 +72,7 @@
       </div>
     </div>
     {% else %}
-    <p class="mb-0 text-muted">No active unit rates available.</p>
+    <p class="mb-0 text-muted">No occupied unit rates available.</p>
     {% endif %}
   </div>
 </div>

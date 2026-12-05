@@ -1,0 +1,7 @@
+unit: properties-units
+commit: false
+candidate_splits:
+  - id: "apps/units/api.py:13-55"
+    drivers: [concern_split]
+    rationale: "Property and unit CRUD share the module but have distinct resources, permissions, and lifecycle behavior."
+    source_slice: {file: "apps/units/api.py", lines: [13, 55]}

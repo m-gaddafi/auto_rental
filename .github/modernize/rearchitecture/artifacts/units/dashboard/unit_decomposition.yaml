@@ -1,0 +1,7 @@
+unit: dashboard
+commit: false
+candidate_splits:
+  - id: "apps/masterlog/api.py:18-66"
+    drivers: [concern_split]
+    rationale: "Aggregate dashboard KPIs and rejected-confirmation presentation are distinct read concerns that design may split if response volume or scheduling changes."
+    source_slice: {file: "apps/masterlog/api.py", lines: [18, 66]}

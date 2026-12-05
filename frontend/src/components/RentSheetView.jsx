@@ -4,8 +4,6 @@ import {
   Calendar,
   Building,
   RotateCw,
-  Percent,
-  Download,
   AlertCircle
 } from 'lucide-react';
 import { api } from '../api';
@@ -40,14 +38,6 @@ export default function RentSheetView({ properties }) {
     return new Intl.NumberFormat('en-UG', {
       maximumFractionDigits: 0
     }).format(val);
-  };
-
-  const formatCurrency = (val) => {
-    return new Intl.NumberFormat('en-UG', {
-      style: 'currency',
-      currency: 'UGX',
-      maximumFractionDigits: 0
-    }).format(val || 0);
   };
 
   return (
@@ -122,50 +112,6 @@ export default function RentSheetView({ properties }) {
         </div>
       </div>
 
-      {/* Ledger Metrics Summary */}
-      {sheet && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16
-        }}>
-          <div className="glass-card" style={{ padding: 16 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>
-              Monthly Expected Capacity
-            </div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', marginTop: 4 }}>
-              {formatCurrency(sheet.maximum_possible)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              From {sheet.rows?.length || 0} enrolled units
-            </div>
-          </div>
-
-          <div className="glass-card" style={{ padding: 16 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>
-              Annual Potential
-            </div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#818cf8', marginTop: 4 }}>
-              {formatCurrency((sheet.maximum_possible || 0) * 12)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              100% full-year theoretical target
-            </div>
-          </div>
-
-          <div className="glass-card" style={{ padding: 16 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>
-              Ledger Color Codes
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 8, alignItems: 'center' }}>
-              <span className="badge badge-emerald">Full Payment</span>
-              <span className="badge badge-amber">Partial</span>
-              <span className="badge badge-muted">Not Paid</span>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Error State */}
       {error && (
         <div style={{
@@ -215,32 +161,38 @@ export default function RentSheetView({ properties }) {
                 sheet.rows.map((row) => (
                   <tr key={row.unit.id}>
                     {/* Unit ID Sticky */}
-                    <td className="sticky-col">
-                      <div style={{ fontWeight: 700, color: '#ffffff', fontSize: '0.875rem' }}>
+                    <td className={`sticky-col ${row.unit.is_occupied ? '' : 'rent-cell-vacant'}`}>
+                      <div style={{ fontWeight: 700, color: 'inherit', fontSize: '0.875rem' }}>
                         {row.unit.unit_id}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontSize: '0.72rem', color: 'inherit' }}>
                         {row.unit.property_name || 'No Property'}
                       </div>
                     </td>
 
                     {/* Monthly Rate Sticky */}
-                    <td className="sticky-col-2">
-                      <div style={{ fontSize: '0.75rem', color: '#818cf8', fontFamily: 'var(--font-mono)' }}>
+                    <td className={`sticky-col-2 ${row.unit.is_occupied ? '' : 'rent-cell-vacant'}`}>
+                      <div style={{ fontSize: '0.75rem', color: 'inherit', fontFamily: 'var(--font-mono)' }}>
                         UGX {formatMoney(row.unit.monthly_rate)}/mo
                       </div>
                     </td>
 
-                    <td><span className={`badge ${row.unit.is_active ? 'badge-emerald' : 'badge-rose'}`}>{row.unit.is_active ? 'Active' : 'Inactive'}</span></td>
+                    <td className={row.unit.is_occupied ? '' : 'rent-cell-vacant'}>
+                      <span className={`badge ${row.unit.is_occupied ? 'badge-emerald' : 'badge-rose'}`}>
+                        {row.unit.is_occupied ? 'Occupied' : 'Vacant'}
+                      </span>
+                    </td>
 
                     {/* 12 Months Cells */}
                     {row.cells.map((cell, idx) => {
-                      const cellClass =
-                        cell.state === 'paid-full'
-                          ? 'rent-cell-paid-full'
-                          : cell.state === 'paid-partial'
-                          ? 'rent-cell-paid-partial'
-                          : 'rent-cell-not-paid';
+                      const isCurrentMonth = year === currentYear && idx === new Date().getMonth();
+                      const cellClass = !row.unit.is_occupied
+                        ? 'rent-cell-vacant'
+                        : Number(cell.amount) > Number(row.unit.monthly_rate)
+                        ? 'rent-cell-advance'
+                        : isCurrentMonth && Number(cell.amount) < Number(row.unit.monthly_rate)
+                        ? 'rent-cell-current-unpaid'
+                        : 'rent-cell-default';
                       return (
                         <td key={idx} className={cellClass}>
                           {cell.amount > 0 ? formatMoney(cell.amount) : '—'}
@@ -253,8 +205,8 @@ export default function RentSheetView({ properties }) {
 
               {/* Monthly Totals Row */}
               <tr className="summary-row">
-                <td className="sticky-col" style={{ background: '#1e293b', fontWeight: 800 }}>TOTAL REVENUE</td>
-                <td className="sticky-col-2" style={{ background: '#1e293b', color: '#94a3b8', fontSize: '0.75rem' }}>
+                <td className="sticky-col" style={{ background: '#ffffff', fontWeight: 800 }}>TOTAL REVENUE</td>
+                <td className="sticky-col-2" style={{ background: '#ffffff', color: '#4b5563', fontSize: '0.75rem' }}>
                   Total Collected
                 </td>
                 {sheet.monthly_totals.map((total, idx) => (
@@ -266,8 +218,8 @@ export default function RentSheetView({ properties }) {
 
               {/* Recovery % Row */}
               <tr className="summary-row">
-                <td className="sticky-col" style={{ background: '#1e293b', fontWeight: 800 }}>RECOVERY %</td>
-                <td className="sticky-col-2" style={{ background: '#1e293b', color: '#94a3b8', fontSize: '0.75rem' }}>
+                <td className="sticky-col" style={{ background: '#ffffff', fontWeight: 800 }}>RECOVERY %</td>
+                <td className="sticky-col-2" style={{ background: '#ffffff', color: '#4b5563', fontSize: '0.75rem' }}>
                   Collected vs Target
                 </td>
                 {sheet.recovery.map((rate, idx) => {

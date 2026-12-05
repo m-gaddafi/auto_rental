@@ -1,0 +1,49 @@
+# Tech Stack
+
+- Languages:
+  - Python
+  - JavaScript/JSX
+  - CSS
+  - HTML
+- Runtime versions:
+  - Local Python interpreter observed during validation: 3.12; no Python version is declared in the repository manifests.
+  - Frontend package does not declare a Node engine range.
+- Backend:
+  - Django >=5.2,<6.0
+  - Django REST Framework >=3.14
+  - django-unfold 0.55.3
+  - django-cors-headers >=4.0
+  - python-decouple >=3.7,<4.0
+  - dj-database-url >=2.2,<3.0
+  - psycopg[binary] >=3.2,<4.0
+  - openpyxl >=3.1,<4.0
+- Frontend:
+  - React `^19.2.8`
+  - React DOM `^19.2.8`
+  - lucide-react 1.52.0
+  - `@types/react` `^19.2.18`
+  - `@types/react-dom` `^19.2.7`
+  - `@vitejs/plugin-react` `^6.1.1`
+  - Vite `^8.3.0`
+  - oxlint `^1.81.0`
+- Runtime configuration:
+  - `SECRET_KEY` required by environment
+  - `DEBUG` explicitly cast from configured text
+  - `DATABASE_URL` takes precedence over `POSTGRES_URL`
+  - SQLite fallback under `BASE_DIR/db.sqlite3`
+  - UTC time zone
+  - 24-hour session cookie
+- Authentication:
+  - Django session authentication
+  - DRF custom CSRF-exempt session authentication plus BasicAuthentication
+  - Custom `CustomUser.role`
+- Hosting:
+  - Vercel serverless entry with WSGI
+  - Static SPA assets served from `frontend/dist`
+- Build tooling:
+  - Python dependency management through `requirements.txt`
+  - Vite build and preview scripts; oxlint lint script
+- Relevant runtime constraints:
+  - Serverless filesystem is not suitable for SQLite persistence
+  - CORS is currently allow-all with credentials
+  - API permission classes default to AllowAny; endpoint-specific permissions are enforced in viewsets and functions

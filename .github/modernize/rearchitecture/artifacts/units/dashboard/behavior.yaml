@@ -1,0 +1,24 @@
+unit: dashboard
+side_effects: []
+branches:
+  - source_loc: "apps/masterlog/api.py:18"
+    condition: "Requesting user lacks manager/admin role"
+    behavior: "DRF denies access."
+    must_preserve: true
+  - source_loc: "apps/masterlog/api.py:26"
+    condition: "No rejected confirmations or verified entries exist"
+    behavior: "Return zero counts and empty rejected confirmation list."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/masterlog/api.py:18"
+    trigger: "Permission check fails"
+    outcome: "HTTP 403 permission denied"
+    contract: "DRF permission response"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/masterlog/api.py:18"
+    scope: "Read-only dashboard queries; no transaction."
+    isolation: "database default"
+    must_preserve: false

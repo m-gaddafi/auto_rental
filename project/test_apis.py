@@ -25,6 +25,7 @@ class RestApiTests(TestCase):
             tenant_name='Jane Doe',
             tenant_phone='256700000001',
             monthly_rate=Decimal('500000'),
+            is_occupied=True,
         )
         self.payment = RawPayment.objects.create(
             transaction_id='TXN-TEST-001',
@@ -42,6 +43,66 @@ class RestApiTests(TestCase):
         self.assertIn('unit_count', data)
         self.assertGreaterEqual(data['unit_count'], 1)
         self.assertGreaterEqual(data['pending_count'], 1)
+
+    def test_only_manager_dashboard_shows_unresolved_rejections(self):
+        confirmation = Confirmation.objects.create(
+            payment=self.payment,
+            confirmation_tag='incorrect-allocation',
+            verification_status='rejected',
+            rejection_comment='Please correct the allocation.',
+        )
+
+        admin_response = self.client.get('/api/dashboard/')
+        self.assertEqual(admin_response.status_code, 200)
+        self.assertEqual(admin_response.json()['rejected_confirmations'], [])
+
+        manager = User.objects.create_user(
+            username='manager-dashboard',
+            password='password123',
+            role='manager',
+        )
+        self.client.force_login(manager)
+        manager_response = self.client.get('/api/dashboard/')
+        self.assertEqual(
+            [item['id'] for item in manager_response.json()['rejected_confirmations']],
+            [confirmation.id],
+        )
+        pending_response = self.client.get('/api/confirmations/pending/')
+        rejected_payment = next(
+            item for item in pending_response.json()
+            if item['id'] == self.payment.id
+        )
+        self.assertEqual(
+            [item['id'] for item in rejected_payment['rejected_confirmations']],
+            [confirmation.id],
+        )
+
+        self.payment.status = 'manager_reviewed'
+        self.payment.save(update_fields=['status'])
+        resolved_response = self.client.get('/api/dashboard/')
+        self.assertEqual(resolved_response.json()['rejected_confirmations'], [])
+
+    def test_unit_filters_use_occupied_and_vacant_status(self):
+        occupied = Unit.objects.create(
+            property=self.prop,
+            unit_id='SH-102',
+            is_occupied=True,
+        )
+        vacant = Unit.objects.create(
+            property=self.prop,
+            unit_id='SH-103',
+            is_occupied=False,
+        )
+
+        occupied_response = self.client.get('/api/units/?status=occupied')
+        vacant_response = self.client.get('/api/units/?status=vacant')
+
+        occupied_ids = [unit['id'] for unit in occupied_response.json()]
+        vacant_ids = [unit['id'] for unit in vacant_response.json()]
+        self.assertIn(occupied.id, occupied_ids)
+        self.assertNotIn(vacant.id, occupied_ids)
+        self.assertIn(vacant.id, vacant_ids)
+        self.assertNotIn(occupied.id, vacant_ids)
 
     def test_auth_login_and_me_api(self):
         self.client.logout()
@@ -63,6 +124,7 @@ class RestApiTests(TestCase):
         self.assertIn('rows', data)
         self.assertEqual(len(data['rows']), 1)
         self.assertEqual(data['rows'][0]['unit']['unit_id'], 'SH-101')
+        self.assertTrue(data['rows'][0]['unit']['is_occupied'])
 
     def test_payment_parse_api(self):
         sample_sms = "TxnID: MTN123456 Date: 05/10/2026 Time: 14:30 From: John Smith Tel: 256770000000 Amount: UGX 300,000"

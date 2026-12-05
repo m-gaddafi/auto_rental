@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from accounts.permissions import IsAdmin, IsManagerOrAdmin
+from accounts.permissions import IsAdmin, IsManagerOrAdmin, is_admin
 from rest_framework.response import Response
 
 from apps.masterlog.services import sync_master_log
@@ -32,6 +32,8 @@ def api_pending_confirmations(request):
     for p in payments:
         p_data = RawPaymentSerializer(p).data
         rejected_list = getattr(p, 'rejected_confirmations', [])
+        if is_admin(request.user) or request.user.role != 'manager':
+            rejected_list = []
         p_data['rejected_confirmations'] = [
             {
                 'id': r.id,

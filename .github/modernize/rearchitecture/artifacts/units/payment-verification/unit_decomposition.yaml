@@ -1,0 +1,7 @@
+unit: payment-verification
+commit: false
+candidate_splits:
+  - id: "apps/confirmations/api.py:140-175"
+    drivers: [concern_split, data_ownership_split]
+    rationale: "Approval and rejection have different state transitions, and approval additionally synchronizes accounting records."
+    source_slice: {file: "apps/confirmations/api.py", lines: [140, 175]}

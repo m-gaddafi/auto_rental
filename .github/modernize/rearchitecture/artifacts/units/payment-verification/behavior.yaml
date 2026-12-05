@@ -1,0 +1,34 @@
+unit: payment-verification
+side_effects:
+  - source_loc: "apps/confirmations/api.py:142"
+    effect: "Set confirmation verified, set payment confirmed, and synchronize master-log entries."
+    must_preserve: true
+  - source_loc: "apps/confirmations/api.py:166"
+    effect: "Set confirmation rejected and reset its payment status to manual."
+    must_preserve: true
+branches:
+  - source_loc: "apps/confirmations/api.py:160"
+    condition: "rejection_comment is missing"
+    behavior: "Return 400 requiring a rejection comment."
+    must_preserve: true
+  - source_loc: "apps/masterlog/services.py:18"
+    condition: "Confirmation has allocations"
+    behavior: "Create one verified master-log row per allocation."
+    must_preserve: true
+  - source_loc: "apps/masterlog/services.py:78"
+    condition: "Monthly allocation total is above/equal to/below monthly_rate"
+    behavior: "Set payment_status to overpayment/full/partial."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/confirmations/api.py:140"
+    trigger: "Confirmation does not exist"
+    outcome: "404 not found"
+    contract: "Django get_object_or_404"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/confirmations/api.py:142"
+    scope: "Verification status, payment status, and master-log synchronization are atomic."
+    isolation: "database default"
+    must_preserve: true

@@ -1,0 +1,15 @@
+unit: properties-units
+bindings:
+  - type: route-declaration
+    name: "PropertyViewSet"
+    source_loc: "project/api_urls.py:23"
+    target: "GET/POST/PATCH/DELETE /api/properties/"
+    must_appear_in_target: true
+    notes: "DRF router registration."
+  - type: route-declaration
+    name: "UnitViewSet"
+    source_loc: "project/api_urls.py:24"
+    target: "GET/POST/PATCH/DELETE /api/units/"
+    must_appear_in_target: true
+    notes: "Unit status and search filters plus toggle_status action."
+runtime_config: []

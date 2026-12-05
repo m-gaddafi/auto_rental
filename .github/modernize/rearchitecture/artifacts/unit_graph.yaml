@@ -1,0 +1,247 @@
+units:
+  - name: authentication
+    trigger: page
+    trigger_detail: "GET /accounts/login/ and /api/auth/*"
+    source_anchors:
+      - path: frontend/src/components/LoginPage.jsx
+        line: 1
+      - path: accounts/api.py
+        line: 16
+    exported_signature:
+      - method: "Response api_login(request)"
+        source_loc: "accounts/api.py:16"
+        stability: frozen
+      - method: "Response api_logout(request)"
+        source_loc: "accounts/api.py:46"
+        stability: frozen
+      - method: "Response api_me(request)"
+        source_loc: "accounts/api.py:53"
+        stability: frozen
+      - method: "Response api_create_manager(request)"
+        source_loc: "accounts/api.py:68"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: django-auth-session
+        used_fields: [authenticate, login, logout]
+      - module: custom-user
+        used_fields: [role, is_staff, is_superuser, is_active]
+
+  - name: dashboard
+    trigger: page
+    trigger_detail: "SPA tab dashboard and GET /api/dashboard/"
+    source_anchors:
+      - path: frontend/src/components/DashboardView.jsx
+        line: 1
+    exported_signature:
+      - method: "Response api_dashboard_stats(request)"
+        source_loc: "apps/masterlog/api.py:18"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: receipt-import
+        via: "RawPayment.status='manual'"
+      - unit: payment-verification
+        via: "Confirmation.verification_status"
+    shared_refs:
+      - module: masterlog-api
+        used_fields: [api_dashboard_stats]
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+      - module: custom-user
+        used_fields: [role, is_staff, is_superuser]
+      - module: raw-payment
+        used_fields: [status]
+      - module: master-log-entry
+        used_fields: [status, payment_year, amount_paid]
+      - module: confirmation
+        used_fields: [payment, verification_status, rejection_comment]
+      - module: unit
+        used_fields: [is_active, monthly_rate]
+      - module: property
+        used_fields: [is_active]
+
+  - name: rent-ledger
+    trigger: page
+    trigger_detail: "SPA tab rent-sheet and GET /api/units/rent-sheet/"
+    source_anchors:
+      - path: frontend/src/components/RentSheetView.jsx
+        line: 1
+    exported_signature:
+      - method: "Response api_rent_sheet(request)"
+        source_loc: "apps/units/api.py:60"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: payment-verification
+        via: "sync_master_log creates verified MasterLogEntry rows"
+    shared_refs:
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+      - module: unit
+        used_fields: [id, unit_id, property, tenant_name, tenant_phone, monthly_rate, is_active, total_paid, current_balance]
+      - module: property
+        used_fields: [name]
+      - module: master-log-entry
+        used_fields: [unit, status, payment_month, payment_year, amount_paid]
+      - module: master-log-service
+        used_fields: [build_rent_sheet]
+      - module: units-api
+        used_fields: [api_rent_sheet]
+
+  - name: master-log-history
+    trigger: api
+    trigger_detail: "GET /api/masterlog/"
+    source_anchors:
+      - path: apps/masterlog/api.py
+        line: 69
+    exported_signature:
+      - method: "Response api_master_log(request)"
+        source_loc: "apps/masterlog/api.py:69"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+      - module: property
+        used_fields: [name]
+      - module: unit
+        used_fields: [unit_id, property]
+      - module: master-log-entry
+        used_fields: [payment, unit, tenant_name, amount_paid, status, payment_status, payment_month, payment_year]
+      - module: masterlog-api
+        used_fields: [api_master_log]
+
+  - name: properties-units
+    trigger: page
+    trigger_detail: "SPA tab properties & units and /api/properties/, /api/units/*"
+    source_anchors:
+      - path: frontend/src/components/UnitsView.jsx
+        line: 1
+      - path: apps/units/api.py
+        line: 13
+    exported_signature:
+      - method: "PropertyViewSet /api/properties/"
+        source_loc: "apps/units/api.py:13"
+        stability: frozen
+      - method: "UnitViewSet /api/units/"
+        source_loc: "apps/units/api.py:19"
+        stability: frozen
+    dynamic_entrypoints:
+      - target: "apps.units.api.PropertyViewSet"
+        mechanism: convention
+        source_loc: "project/api_urls.py:23"
+      - target: "apps.units.api.UnitViewSet"
+        mechanism: convention
+        source_loc: "project/api_urls.py:24"
+    depends_on: []
+    shared_refs:
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+      - module: property
+        used_fields: [id, name, is_active, units]
+      - module: unit
+        used_fields: [property, unit_id, tenant_name, tenant_phone, monthly_rate, is_active, is_occupied]
+      - module: units-api
+        used_fields: [PropertyViewSet, UnitViewSet]
+
+  - name: receipt-import
+    trigger: page
+    trigger_detail: "SPA receipt import and GET /api/payments/, POST /api/payments/parse/ and /import/"
+    source_anchors:
+      - path: frontend/src/components/ImportReceiptsView.jsx
+        line: 1
+    exported_signature:
+      - method: "Response api_parse_payments(request)"
+        source_loc: "apps/payments/api.py:38"
+        stability: frozen
+      - method: "Response api_import_payments(request)"
+        source_loc: "apps/payments/api.py:89"
+        stability: frozen
+      - method: "RawPaymentViewSet /api/payments/"
+        source_loc: "apps/payments/api.py:15"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: properties-units
+        via: "suggested or explicitly matched Unit"
+    shared_refs:
+      - module: raw-payment
+        used_fields: [transaction_id, payment_date, payment_time, sender_name, recipient_name, sender_phone, amount, balance, raw_text, matched_unit, status]
+      - module: unit
+        used_fields: [id, unit_id, tenant_phone, monthly_rate, is_active]
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+
+  - name: payment-confirmation
+    trigger: page
+    trigger_detail: "SPA tab payment allocation and /api/confirmations/"
+    source_anchors:
+      - path: frontend/src/components/ConfirmationsView.jsx
+        line: 1
+    exported_signature:
+      - method: "Response api_pending_confirmations(request)"
+        source_loc: "apps/confirmations/api.py:21"
+        stability: frozen
+      - method: "Response api_create_confirmation(request)"
+        source_loc: "apps/confirmations/api.py:52"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: receipt-import
+        via: "RawPayment"
+      - unit: properties-units
+        via: "active Unit allocations"
+    shared_refs:
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+      - module: confirmation-api
+        used_fields: [api_pending_confirmations, api_create_confirmation]
+      - module: confirmation
+        used_fields: [payment, selected_unit, confirmation_comment, confirmed_by, verification_status]
+      - module: payment-allocation
+        used_fields: [confirmation, unit, amount, allocation_tag, payment_month, payment_year, comment]
+      - module: raw-payment
+        used_fields: [id, amount, status, matched_unit]
+
+  - name: payment-verification
+    trigger: page
+    trigger_detail: "SPA tab verifications and /api/confirmations/<id>/verify|reject/"
+    source_anchors:
+      - path: frontend/src/components/VerificationsView.jsx
+        line: 1
+    exported_signature:
+      - method: "Response api_pending_verifications(request)"
+        source_loc: "apps/confirmations/api.py:130"
+        stability: frozen
+      - method: "Response api_verify_confirmation(request, confirmation_id)"
+        source_loc: "apps/confirmations/api.py:140"
+        stability: frozen
+      - method: "Response api_reject_confirmation(request, confirmation_id)"
+        source_loc: "apps/confirmations/api.py:159"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: payment-confirmation
+        via: "Confirmation and PaymentAllocation"
+      - unit: rent-ledger
+        via: "sync_master_log"
+    shared_refs:
+      - module: django-auth-session
+        used_fields: [is_authenticated, role]
+      - module: confirmation-api
+        used_fields: [api_pending_verifications, api_verify_confirmation, api_reject_confirmation]
+      - module: master-log-service
+        used_fields: [sync_master_log]
+      - module: confirmation
+        used_fields: [payment, allocations, verification_status, rejection_comment, verified_by, verified_at]
+      - module: payment-allocation
+        used_fields: [unit, amount, payment_month, payment_year]
+      - module: unit
+        used_fields: [id, unit_id, is_active, monthly_rate]
+      - module: raw-payment
+        used_fields: [status, amount]
+      - module: master-log-entry
+        used_fields: [payment, unit, amount_paid, status, payment_status, payment_month, payment_year]

@@ -1,0 +1,192 @@
+contracts:
+  - name: login
+    unit: authentication
+    type: rest
+    stability: frozen
+    source_loc: "accounts/api.py:16"
+    contract:
+      method: "POST"
+      path: "/api/auth/login/"
+      request: '{"username": string, "password": string}'
+      response: '{"detail": string, "user": {id, username, email, role, is_staff}}'
+      error: "400 missing fields; 401 invalid credentials; 403 disabled account"
+      auth: "AllowAny"
+    target_contract:
+      method: "POST /api/auth/login/"
+      notes: "Preserve success and error statuses plus the user JSON fields."
+    semantic_divergence: []
+  - name: current-user
+    unit: authentication
+    type: rest
+    stability: frozen
+    source_loc: "accounts/api.py:53"
+    contract:
+      method: "GET"
+      path: "/api/auth/me/"
+      request: "session cookie"
+      response: '{"authenticated": bool, "user": object|null}'
+      error: "No authentication error; unauthenticated is successful with authenticated=false"
+      auth: "session or Basic; AllowAny"
+    target_contract:
+      method: "GET /api/auth/me/"
+      notes: "Preserve the success-shaped unauthenticated response."
+    semantic_divergence: []
+  - name: create-manager
+    unit: authentication
+    type: rest
+    stability: frozen
+    source_loc: "accounts/api.py:68"
+    contract:
+      method: "POST"
+      path: "/api/auth/create-manager/"
+      request: '{"username": string, "password": string, "email": string}'
+      response: "serialized user"
+      error: "400 when credentials are missing or username already exists"
+      auth: "IsAdmin"
+    target_contract:
+      method: "POST /api/auth/create-manager/"
+      notes: "Preserve admin-only creation and returned user fields."
+    semantic_divergence: []
+  - name: dashboard-stats
+    unit: dashboard
+    type: rest
+    stability: frozen
+    source_loc: "apps/masterlog/api.py:18"
+    contract:
+      method: "GET"
+      path: "/api/dashboard/"
+      request: "none"
+      response: "counts, rejected confirmations, active rate range, and current-year revenue"
+      error: "permission denial for non-manager/non-admin"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "GET /api/dashboard/"
+      notes: "Preserve all named JSON keys and numeric values."
+    semantic_divergence:
+      - field: "Decimal values"
+        issue: "Serializer/API output converts selected totals to JSON numbers; target must avoid precision drift."
+        source_loc: "apps/masterlog/api.py:63"
+  - name: rent-sheet
+    unit: rent-ledger
+    type: rest
+    stability: frozen
+    source_loc: "apps/units/api.py:60"
+    contract:
+      method: "GET"
+      path: "/api/units/rent-sheet/?year=&property_id="
+      request: "optional year integer and property_id"
+      response: "year, property, twelve month names, unit rows with cells, monthly totals, maximum possible, recovery"
+      error: "invalid property_id returns 404; invalid year falls back to current year"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "GET /api/units/rent-sheet/"
+      notes: "Preserve twelve calendar cells, paid-full/paid-partial/not-paid states, and recovery percentages."
+    semantic_divergence:
+      - field: "month keys"
+        issue: "Canonical month keys are lowercase month_name values; target serialization must not rename or abbreviate them."
+        source_loc: "apps/masterlog/services.py:10"
+  - name: property-and-unit-crud
+    unit: properties-units
+    type: rest
+    stability: frozen
+    source_loc: "project/api_urls.py:23"
+    contract:
+      method: "GET/POST/PATCH/DELETE"
+      path: "/api/properties/ and /api/units/"
+      request: "DRF model fields plus unit status/search query parameters"
+      response: "DRF serialized Property/Unit objects"
+      error: "DRF 400 validation, 404 missing object, 403 permission"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "REST /api/properties/ and /api/units/"
+      notes: "Preserve router CRUD paths and Unit toggle_status action."
+    semantic_divergence:
+      - field: "is_active/is_occupied"
+        issue: "Unit save synchronizes is_active to is_occupied; toggle_status accepts the occupancy field and a legacy is_active request field."
+        source_loc: "apps/units/models.py:33"
+  - name: raw-payments-list
+    unit: receipt-import
+    type: rest
+    stability: frozen
+    source_loc: "apps/payments/api.py:15"
+    contract:
+      method: "GET"
+      path: "/api/payments/"
+      request: "optional status and search query parameters"
+      response: "paginated-or-list DRF RawPaymentSerializer representation"
+      error: "403 for unauthorized users"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "GET /api/payments/"
+      notes: "Preserve read-only behavior, status filtering, and transaction/sender/unit search."
+    semantic_divergence: []
+  - name: payment-import
+    unit: receipt-import
+    type: rest
+    stability: frozen
+    source_loc: "apps/payments/api.py:38"
+    contract:
+      method: "POST"
+      path: "/api/payments/parse/ and /api/payments/import/"
+      request: "parse accepts raw_text or multipart file; import accepts transactions array"
+      response: "parse preview or import counts; import skips duplicate transaction_id"
+      error: "400 no input, unsupported/invalid parse, invalid transaction list"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "POST /api/payments/parse/ and /api/payments/import/"
+      notes: "Preserve raw text, .xlsx, and .docx parsing plus duplicate update/skip counts."
+    semantic_divergence:
+      - field: "amount"
+        issue: "Currency values are Decimal internally and JSON floats at API boundaries."
+        source_loc: "apps/payments/api.py:68"
+  - name: payment-allocation-confirmation
+    unit: payment-confirmation
+    type: rest
+    stability: frozen
+    source_loc: "apps/confirmations/api.py:52"
+    contract:
+      method: "GET/POST"
+      path: "/api/confirmations/pending/ and /api/confirmations/"
+      request: "payment_id and allocation rows"
+      response: "Raw payment list with rejection history or ConfirmationSerializer"
+      error: "400 missing/invalid allocation or mismatched allocation total; 404 missing record"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "GET/POST /api/confirmations/"
+      notes: "Preserve rejection feedback for manager reallocation and exact allocation-total validation."
+    semantic_divergence:
+      - field: "allocation total"
+        issue: "The sum must equal RawPayment.amount exactly using Decimal arithmetic."
+        source_loc: "apps/confirmations/api.py:69"
+  - name: admin-payment-verification
+    unit: payment-verification
+    type: rest
+    stability: frozen
+    source_loc: "apps/confirmations/api.py:140"
+    contract:
+      method: "GET/POST"
+      path: "/api/confirmations/verifications/ and /api/confirmations/<id>/verify|reject/"
+      request: "confirmation id; rejection_comment for rejection"
+      response: "ConfirmationSerializer list or detail message"
+      error: "400 when rejection comment is missing; 404 when confirmation is missing"
+      auth: "IsAdmin"
+    target_contract:
+      method: "GET/POST /api/confirmations/verifications/ and /api/confirmations/<id>/verify|reject/"
+      notes: "Preserve admin-only access, atomic status transitions, and rejection comment requirement."
+    semantic_divergence: []
+  - name: master-log-history
+    unit: master-log-history
+    type: rest
+    stability: frozen
+    source_loc: "apps/masterlog/api.py:69"
+    contract:
+      method: "GET"
+      path: "/api/masterlog/"
+      request: "optional q, year, month, payment_status"
+      response: "up to 100 MasterLogEntrySerializer objects"
+      error: "permission denial for non-manager/non-admin"
+      auth: "IsManagerOrAdmin"
+    target_contract:
+      method: "GET /api/masterlog/"
+      notes: "Preserve the supported filters, newest-first ordering, and 100-row cap."
+    semantic_divergence: []

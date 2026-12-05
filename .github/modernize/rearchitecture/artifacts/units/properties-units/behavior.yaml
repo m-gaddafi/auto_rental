@@ -1,0 +1,34 @@
+unit: properties-units
+side_effects:
+  - source_loc: "apps/units/models.py:33"
+    effect: "Saving Unit synchronizes is_active with is_occupied."
+    must_preserve: true
+  - source_loc: "apps/units/api.py:52"
+    effect: "toggle_status changes a unit's active flag."
+    must_preserve: true
+branches:
+  - source_loc: "apps/units/api.py:27"
+    condition: "status query equals active or inactive"
+    behavior: "Filter units by is_active."
+    must_preserve: true
+  - source_loc: "apps/units/api.py:35"
+    condition: "property_id or search query is supplied"
+    behavior: "Filter by property or unit/tenant text."
+    must_preserve: true
+  - source_loc: "apps/units/api.py:45"
+    condition: "toggle_status receives is_active"
+    behavior: "Set exactly the supplied boolean; otherwise invert the current flag."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/units/api.py:13"
+    trigger: "Request lacks manager/admin permission"
+    outcome: "DRF permission denied"
+    contract: "HTTP 403"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/units/api.py:52"
+    scope: "One unit save call."
+    isolation: "database default"
+    must_preserve: false

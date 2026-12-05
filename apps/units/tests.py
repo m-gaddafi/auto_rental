@@ -51,8 +51,16 @@ class PropertyUnitTest(TestCase):
 class DashboardTest(TestCase):
     def test_dashboard_identifies_the_user_and_shows_collection_rate_range(self):
         user = CustomUser.objects.create_user(username='rental-user', password='password')
-        Unit.objects.create(unit_id='LOW-RATE', monthly_rate=Decimal('100000.00'))
-        Unit.objects.create(unit_id='HIGH-RATE', monthly_rate=Decimal('999999.00'))
+        Unit.objects.create(
+            unit_id='LOW-RATE',
+            monthly_rate=Decimal('100000.00'),
+            is_occupied=True,
+        )
+        Unit.objects.create(
+            unit_id='HIGH-RATE',
+            monthly_rate=Decimal('999999.00'),
+            is_occupied=True,
+        )
 
         self.client.force_login(user)
         response = self.client.get(reverse('dashboard'))

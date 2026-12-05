@@ -1,0 +1,9 @@
+unit: master-log-history
+bindings:
+  - type: route-declaration
+    name: "api_master_log"
+    source_loc: "project/api_urls.py:50"
+    target: "GET /api/masterlog/"
+    must_appear_in_target: true
+    notes: "Manager-or-admin protected; supports q, year, month, and payment_status filters."
+runtime_config: []

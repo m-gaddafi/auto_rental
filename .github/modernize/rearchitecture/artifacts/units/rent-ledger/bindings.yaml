@@ -1,0 +1,9 @@
+unit: rent-ledger
+bindings:
+  - type: route-declaration
+    name: "api_rent_sheet"
+    source_loc: "project/api_urls.py:36"
+    target: "GET /api/units/rent-sheet/"
+    must_appear_in_target: true
+    notes: "IsManagerOrAdmin protected."
+runtime_config: []

@@ -1,0 +1,32 @@
+unit: master-log-history
+side_effects: []
+branches:
+  - source_loc: "apps/masterlog/api.py:69"
+    condition: "q query parameter is non-empty"
+    behavior: "Search transaction id, unit id, tenant, sender, and property name."
+    must_preserve: true
+  - source_loc: "apps/masterlog/api.py:82"
+    condition: "year query parameter is supplied and valid"
+    behavior: "Restrict results to that payment year; ignore invalid year text."
+    must_preserve: true
+  - source_loc: "apps/masterlog/api.py:92"
+    condition: "month or payment_status query parameter is supplied"
+    behavior: "Filter by month case-insensitively and exact payment status."
+    must_preserve: true
+  - source_loc: "apps/masterlog/api.py:96"
+    condition: "More than 100 entries match"
+    behavior: "Return only the newest 100 entries."
+    must_preserve: true
+error_paths:
+  - source_loc: "apps/masterlog/api.py:69"
+    trigger: "Request lacks manager/admin permission"
+    outcome: "DRF permission denial."
+    contract: "HTTP 403"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "apps/masterlog/api.py:69"
+    scope: "Read-only query; no transaction."
+    isolation: "database default"
+    must_preserve: false

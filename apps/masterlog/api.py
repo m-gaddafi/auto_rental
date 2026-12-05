@@ -3,7 +3,7 @@ from django.db.models import Max, Min, Q, Sum
 from django.utils.timezone import now
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from accounts.permissions import IsManagerOrAdmin
+from accounts.permissions import IsManagerOrAdmin, is_admin
 from rest_framework.response import Response
 
 from apps.confirmations.models import Confirmation
@@ -19,24 +19,29 @@ def api_dashboard_stats(request):
     current_year = now().year
     pending_count = RawPayment.objects.filter(status='manual').count()
     verified_count = MasterLogEntry.objects.filter(status='verified').count()
-    unit_count = Unit.objects.filter(is_active=True).count()
+    unit_count = Unit.objects.filter(is_occupied=True).count()
     property_count = Property.objects.filter(is_active=True).count()
     pending_verifications = Confirmation.objects.filter(verification_status='pending').count()
 
-    rejected_confirmations = [
-        {
-            'id': c.id,
-            'transaction_id': c.payment.transaction_id,
-            'amount': float(c.payment.amount),
-            'sender_name': c.payment.sender_name,
-            'rejection_comment': c.rejection_comment,
-            'verified_by': c.verified_by,
-            'verified_at': c.verified_at,
-        }
-        for c in Confirmation.objects.filter(verification_status='rejected')
-        .select_related('payment')
-        .order_by('-verified_at')[:10]
-    ]
+    rejected_confirmations = []
+    if request.user.role == 'manager' and not is_admin(request.user):
+        rejected_confirmations = [
+            {
+                'id': c.id,
+                'transaction_id': c.payment.transaction_id,
+                'amount': float(c.payment.amount),
+                'sender_name': c.payment.sender_name,
+                'rejection_comment': c.rejection_comment,
+                'verified_by': c.verified_by,
+                'verified_at': c.verified_at,
+            }
+            for c in Confirmation.objects.filter(
+                verification_status='rejected',
+                payment__status='manual',
+            )
+            .select_related('payment')
+            .order_by('-verified_at')[:10]
+        ]
 
     rate_range = Unit.objects.filter(is_active=True).aggregate(
         lowest_rate=Min('monthly_rate'),

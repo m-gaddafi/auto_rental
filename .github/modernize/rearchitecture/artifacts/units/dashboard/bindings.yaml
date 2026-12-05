@@ -1,0 +1,9 @@
+unit: dashboard
+bindings:
+  - type: route-declaration
+    name: "api_dashboard_stats"
+    source_loc: "project/api_urls.py:44"
+    target: "GET /api/dashboard/"
+    must_appear_in_target: true
+    notes: "IsManagerOrAdmin protected."
+runtime_config: []
