@@ -12,18 +12,24 @@
         .table th { background: #f0f0f0; }
         .rent-sheet th { background: #6f2519; color: #fff; white-space: nowrap; }
         .rent-sheet td { min-width: 125px; }
-        .rent-sheet .paid-full { background: #159447; color: #fff; font-weight: 600; }
-        .rent-sheet .paid-partial { background: #f1d400; color: #222; font-weight: 600; }
-        .rent-sheet .not-paid { background: #f4f5f5; color: #888; }
+        .rent-sheet .paid-full { background: #fff; color: #222; }
+        .rent-sheet .paid-partial { background: #fb923c; color: #431407; font-weight: 600; }
+        .rent-sheet .not-paid { background: #f3f4f6; color: #6b7280; }
+        .rent-sheet .current-unpaid { background: #facc15; color: #422006; font-weight: 600; }
+        .rent-sheet .advance { background: #22c55e; color: #052e16; font-weight: 600; }
+        .rent-sheet .vacant { background: #dc2626; color: #fff; font-weight: 600; }
+        .rent-sheet .left-unpaid { background: #111827; color: #fff; font-weight: 700; }
         .rent-sheet .summary-row th { background: #6f2519; }
         .rent-sheet .summary-row td { background: #e7f0f2; font-weight: 600; }
-        .rent-sheet--frozen thead tr > :nth-child(-n+2),
-        .rent-sheet--frozen tbody tr > :nth-child(-n+2) { position: sticky; background: #fff; z-index: 2; }
-        .rent-sheet--frozen thead tr > :nth-child(-n+2) { background: #6f2519; color: #fff; z-index: 4; }
-        .rent-sheet--frozen thead tr > :first-child,
-        .rent-sheet--frozen tbody tr > :first-child { left: 0; min-width: 140px; }
-        .rent-sheet--frozen thead tr > :nth-child(2),
-        .rent-sheet--frozen tbody tr > :nth-child(2) { left: 140px; min-width: 130px; }
+        .rent-sheet-scroll { max-height: 70vh; overflow: auto; }
+        .rent-sheet thead th { position: sticky; top: 0; z-index: 5; }
+        .rent-sheet--frozen .rent-sheet__property-col,
+        .rent-sheet--frozen .rent-sheet__unit-col { position: sticky; background: #fff; z-index: 3; }
+        .rent-sheet--frozen thead .rent-sheet__property-col,
+        .rent-sheet--frozen thead .rent-sheet__unit-col { background: #6f2519; color: #fff; z-index: 7; }
+        .rent-sheet__property-col { left: 0; min-width: 140px; }
+        .rent-sheet__unit-col { left: 0; min-width: 210px; }
+        .rent-sheet__unit-col--after-property { left: 140px; min-width: 210px; }
     </style>
 </head>
 <body>

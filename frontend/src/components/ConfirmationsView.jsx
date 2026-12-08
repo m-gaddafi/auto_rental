@@ -27,6 +27,7 @@ export default function ConfirmationsView({
 }) {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [ordering, setOrdering] = useState('newest');
   const [activePayment, setActivePayment] = useState(null);
   const [allocations, setAllocations] = useState([]);
   const [managerComment, setManagerComment] = useState('');
@@ -35,7 +36,7 @@ export default function ConfirmationsView({
   const loadPendingPayments = async () => {
     setLoading(true);
     try {
-      const res = await api.getPendingConfirmations();
+      const res = await api.getPendingConfirmations({ ordering });
       setPayments(res.data || []);
     } catch (err) {
       showToast(err.message || 'Failed to load unallocated payments', 'error');
@@ -46,7 +47,7 @@ export default function ConfirmationsView({
 
   useEffect(() => {
     loadPendingPayments();
-  }, []);
+  }, [ordering]);
 
   const openAllocateModal = (payment) => {
     setActivePayment(payment);
@@ -58,6 +59,8 @@ export default function ConfirmationsView({
       {
         unit: payment.matched_unit || (units[0]?.id || ''),
         amount: Number(payment.amount),
+        othersAmount: '',
+        othersReason: '',
         tag: 'part',
         month: currentMonthName,
         year: currentYear,
@@ -75,6 +78,8 @@ export default function ConfirmationsView({
       {
         unit: units[0]?.id || '',
         amount: 0,
+        othersAmount: '',
+        othersReason: '',
         tag: 'part',
         month: currentMonthName,
         year: currentYear,
@@ -95,7 +100,10 @@ export default function ConfirmationsView({
     });
   };
 
-  const totalAllocated = allocations.reduce((acc, row) => acc + (Number(row.amount) || 0), 0);
+  const totalAllocated = allocations.reduce(
+    (acc, row) => acc + (Number(row.amount) || 0) + (Number(row.othersAmount) || 0),
+    0
+  );
   const requiredAmount = activePayment ? Number(activePayment.amount) : 0;
   const difference = requiredAmount - totalAllocated;
   const isMatch = Math.abs(difference) < 0.01;
@@ -115,6 +123,8 @@ export default function ConfirmationsView({
         allocations: allocations.map((row) => ({
           unit: Number(row.unit),
           amount: Number(row.amount),
+          others_amount: Number(row.othersAmount) || 0,
+          others_reason: row.othersReason || '',
           tag: row.tag,
           month: row.month,
           year: Number(row.year),
@@ -168,6 +178,16 @@ export default function ConfirmationsView({
           <RotateCw size={14} className={loading ? 'pulse' : ''} />
           <span>Refresh Queue ({payments.length})</span>
         </button>
+        <select
+          value={ordering}
+          onChange={(e) => setOrdering(e.target.value)}
+          className="form-select"
+          aria-label="Transaction date order"
+          style={{ width: 150, fontSize: '0.85rem' }}
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
       </div>
 
       {/* Payments List */}
@@ -262,7 +282,7 @@ export default function ConfirmationsView({
       {/* Allocate Payment Modal */}
       {activePayment && (
         <div className="modal-overlay" onClick={() => setActivePayment(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 760, padding: 28 }}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 980, padding: 28 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
               <div>
                 <h2 style={{ fontSize: '1.25rem', marginBottom: 4 }}>Allocate Payment to Unit(s)</h2>
@@ -325,7 +345,7 @@ export default function ConfirmationsView({
                     key={idx}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '1.8fr 1.2fr 0.9fr 1.1fr 0.8fr 36px',
+                      gridTemplateColumns: '1.4fr 1fr 0.75fr 0.9fr 0.65fr 0.9fr 1.2fr 36px',
                       gap: 10,
                       alignItems: 'center',
                       background: 'rgba(255, 255, 255, 0.02)',
@@ -363,6 +383,35 @@ export default function ConfirmationsView({
                         className="form-input"
                         style={{ fontSize: '0.8rem', padding: '6px 8px', fontFamily: 'var(--font-mono)' }}
                         required
+                      />
+                    </div>
+
+                    {/* Others amount */}
+                    <div>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Others"
+                        aria-label={`Others amount for allocation row ${idx + 1}`}
+                        value={row.othersAmount}
+                        onChange={(e) => handleRowChange(idx, 'othersAmount', e.target.value)}
+                        className="form-input"
+                        style={{ fontSize: '0.8rem', padding: '6px 8px', fontFamily: 'var(--font-mono)' }}
+                      />
+                    </div>
+
+                    {/* Others reason */}
+                    <div>
+                      <input
+                        type="text"
+                        maxLength={255}
+                        placeholder="Others reason"
+                        aria-label={`Others reason for allocation row ${idx + 1}`}
+                        value={row.othersReason}
+                        onChange={(e) => handleRowChange(idx, 'othersReason', e.target.value)}
+                        className="form-input"
+                        style={{ fontSize: '0.8rem', padding: '6px 8px' }}
                       />
                     </div>
 

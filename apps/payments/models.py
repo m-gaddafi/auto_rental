@@ -4,6 +4,7 @@ from apps.units.models import Unit
 
 class RawPayment(models.Model):
     transaction_id = models.CharField(max_length=100, unique=True)
+    payment_datetime = models.DateTimeField(blank=True, null=True, db_index=True)
     payment_date = models.DateField(blank=True, null=True)
     payment_time = models.TimeField(blank=True, null=True)
     sender_name = models.CharField(max_length=255, blank=True)

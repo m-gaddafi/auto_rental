@@ -19,6 +19,8 @@ export default function VerificationsView({
 }) {
   const [verifications, setVerifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [ordering, setOrdering] = useState('newest');
+  const [hasOthers, setHasOthers] = useState(false);
   const [actionModal, setActionModal] = useState(null); // { type: 'reject', item }
   const [rejectionNote, setRejectionNote] = useState('');
   const [processing, setProcessing] = useState(false);
@@ -26,7 +28,10 @@ export default function VerificationsView({
   const loadPendingVerifications = async () => {
     setLoading(true);
     try {
-      const res = await api.getPendingVerifications();
+      const res = await api.getPendingVerifications({
+        ordering,
+        ...(hasOthers ? { has_others: 'true' } : {}),
+      });
       setVerifications(res.data || []);
     } catch (err) {
       showToast(err.message || 'Failed to load verifications', 'error');
@@ -37,7 +42,7 @@ export default function VerificationsView({
 
   useEffect(() => {
     loadPendingVerifications();
-  }, []);
+  }, [ordering, hasOthers]);
 
   const handleVerify = async (item) => {
     setProcessing(true);
@@ -110,6 +115,29 @@ export default function VerificationsView({
           <RotateCw size={14} className={loading ? 'pulse' : ''} />
           <span>Refresh Queue ({verifications.length})</span>
         </button>
+      </div>
+
+      <div className="glass-panel" style={{ padding: '12px 16px', display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+        <select
+          value={hasOthers ? 'yes' : 'all'}
+          onChange={(e) => setHasOthers(e.target.value === 'yes')}
+          className="form-select"
+          aria-label="Filter allocations by Others"
+          style={{ minWidth: 170 }}
+        >
+          <option value="all">All allocations</option>
+          <option value="yes">Has Others</option>
+        </select>
+        <select
+          value={ordering}
+          onChange={(e) => setOrdering(e.target.value)}
+          className="form-select"
+          aria-label="Transaction date order"
+          style={{ minWidth: 150 }}
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
       </div>
 
       {/* Verifications List */}
@@ -188,6 +216,7 @@ export default function VerificationsView({
                         <th style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>Unit Target</th>
                         <th style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>Property</th>
                         <th style={{ padding: '8px 12px', color: 'var(--text-secondary)', textAlign: 'right' }}>Amount</th>
+                        <th style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>Others</th>
                         <th style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>Tag</th>
                         <th style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>Month & Year</th>
                         <th style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>Note</th>
@@ -204,6 +233,11 @@ export default function VerificationsView({
                           </td>
                           <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, color: '#34d399', fontFamily: 'var(--font-mono)' }}>
                             UGX {formatMoney(alloc.amount)}
+                          </td>
+                          <td style={{ padding: '8px 12px', color: 'var(--text-secondary)' }}>
+                            {alloc.other_amount == null
+                              ? '—'
+                              : `UGX ${formatMoney(alloc.other_amount)} — ${alloc.other_reason}`}
                           </td>
                           <td style={{ padding: '8px 12px' }}>
                             <span className="badge badge-indigo">

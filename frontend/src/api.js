@@ -140,7 +140,10 @@ export const api = {
     }),
 
   // Confirmations
-  getPendingConfirmations: () => request('/confirmations/pending/'),
+  getPendingConfirmations: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/confirmations/pending/${query ? `?${query}` : ''}`);
+  },
 
   createConfirmation: (data) =>
     request('/confirmations/', {
@@ -148,7 +151,10 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  getPendingVerifications: () => request('/confirmations/verifications/'),
+  getPendingVerifications: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/confirmations/verifications/${query ? `?${query}` : ''}`);
+  },
 
   verifyConfirmation: (id) =>
     request(`/confirmations/${id}/verify/`, {
@@ -161,4 +167,8 @@ export const api = {
       body: JSON.stringify({ rejection_comment: rejectionComment }),
     }),
 
+  getMasterLog: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/masterlog/${query ? `?${query}` : ''}`);
+  },
 };

@@ -1,13 +1,85 @@
-from datetime import date
+from datetime import date, datetime
+
+from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from rest_framework import status, viewsets
+from django.utils.timezone import localdate
+from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from accounts.permissions import IsManagerOrAdmin
 from rest_framework.response import Response
 
-from apps.masterlog.services import build_rent_sheet
-from .models import Property, Unit
+from apps.masterlog.services import LEDGER_STATUSES, build_rent_sheet
+from .models import Property, Unit, UnitStatusPeriod
 from .serializers import PropertySerializer, UnitSerializer
+
+
+def _parse_month(value, field_name='month'):
+    try:
+        parsed = datetime.strptime(value, '%Y-%m').date()
+    except (TypeError, ValueError):
+        raise ValidationError({field_name: 'Use YYYY-MM format.'})
+    return parsed.replace(day=1)
+
+
+def _next_month(month):
+    if month.month == 12:
+        return date(month.year + 1, 1, 1)
+    return date(month.year, month.month + 1, 1)
+
+
+def _previous_month(month):
+    if month.month == 1:
+        return date(month.year - 1, 12, 1)
+    return date(month.year, month.month - 1, 1)
+
+
+@transaction.atomic
+def _set_unit_vacant(unit, start_month):
+    if start_month > localdate().replace(day=1):
+        raise ValidationError({'start_month': 'Vacancy cannot start in a future month.'})
+    open_period = UnitStatusPeriod.objects.filter(
+        unit=unit,
+        status='vacant',
+        end_month__isnull=True,
+    ).first()
+    if open_period:
+        if open_period.start_month != start_month:
+            raise ValidationError({'start_month': 'This unit already has an open vacancy period.'})
+    else:
+        overlapping = UnitStatusPeriod.objects.filter(
+            unit=unit,
+            status='vacant',
+            start_month__lte=start_month,
+        ).filter(Q(end_month__isnull=True) | Q(end_month__gte=start_month)).exists()
+        if overlapping:
+            raise ValidationError({'start_month': 'This month is already within a vacancy period.'})
+        UnitStatusPeriod.objects.create(
+            unit=unit,
+            status='vacant',
+            start_month=start_month,
+        )
+    unit.is_occupied = False
+    unit.save(update_fields=['is_occupied'])
+
+
+@transaction.atomic
+def _set_unit_occupied(unit, occupied_from):
+    if occupied_from > localdate().replace(day=1):
+        raise ValidationError({'occupied_from': 'Occupancy cannot start in a future month.'})
+    for period in UnitStatusPeriod.objects.filter(
+        unit=unit,
+        status='vacant',
+        end_month__isnull=True,
+    ):
+        if period.start_month >= occupied_from:
+            period.delete()
+        else:
+            period.end_month = _previous_month(occupied_from)
+            period.save(update_fields=['end_month'])
+    unit.is_occupied = True
+    unit.save(update_fields=['is_occupied'])
 
 
 class PropertyViewSet(viewsets.ModelViewSet):
@@ -48,10 +120,57 @@ class UnitViewSet(viewsets.ModelViewSet):
         if new_status is not None:
             if isinstance(new_status, str):
                 new_status = new_status.strip().lower() in {'1', 'true', 'yes', 'on'}
-            unit.is_occupied = bool(new_status)
+            new_status = bool(new_status)
         else:
-            unit.is_occupied = not unit.is_occupied
-        unit.save(update_fields=['is_occupied'])
+            new_status = not unit.is_occupied
+        effective_month = _parse_month(request.data.get('effective_month') or localdate().strftime('%Y-%m'), 'effective_month')
+        if new_status:
+            _set_unit_occupied(unit, effective_month)
+        else:
+            _set_unit_vacant(unit, effective_month)
+        return Response(self.get_serializer(unit).data)
+
+    @action(detail=True, methods=['post'])
+    def set_vacant(self, request, pk=None):
+        unit = self.get_object()
+        start_month = _parse_month(request.data.get('start_month'))
+        _set_unit_vacant(unit, start_month)
+        return Response(self.get_serializer(unit).data)
+
+    @action(detail=True, methods=['post'])
+    def set_occupied(self, request, pk=None):
+        unit = self.get_object()
+        occupied_from = _parse_month(request.data.get('occupied_from'), 'occupied_from')
+        _set_unit_occupied(unit, occupied_from)
+        return Response(self.get_serializer(unit).data)
+
+    @action(detail=True, methods=['post'])
+    def mark_left_unpaid(self, request, pk=None):
+        unit = self.get_object()
+        month = _parse_month(request.data.get('month'))
+        if month > localdate().replace(day=1):
+            raise ValidationError({'month': 'A departure cannot be marked in a future month.'})
+
+        with transaction.atomic():
+            UnitStatusPeriod.objects.get_or_create(
+                unit=unit,
+                status='left_unpaid',
+                start_month=month,
+                defaults={'end_month': month},
+            )
+            following_month = _next_month(month)
+            if not UnitStatusPeriod.objects.filter(
+                unit=unit,
+                status='vacant',
+                start_month__lte=following_month,
+            ).filter(Q(end_month__isnull=True) | Q(end_month__gte=following_month)).exists():
+                UnitStatusPeriod.objects.create(
+                    unit=unit,
+                    status='vacant',
+                    start_month=following_month,
+                )
+            unit.is_occupied = False
+            unit.save(update_fields=['is_occupied'])
         return Response(self.get_serializer(unit).data)
 
 
@@ -59,9 +178,9 @@ class UnitViewSet(viewsets.ModelViewSet):
 @permission_classes([IsManagerOrAdmin])
 def api_rent_sheet(request):
     try:
-        year = int(request.query_params.get('year', date.today().year))
+        year = int(request.query_params.get('year', localdate().year))
     except (TypeError, ValueError):
-        year = date.today().year
+        year = localdate().year
 
     property_id = request.query_params.get('property_id')
     property_obj = None
@@ -88,7 +207,14 @@ def api_rent_sheet(request):
                 'is_active': u.is_active,
                 'is_occupied': u.is_occupied,
             },
-            'cells': [{'amount': float(c['amount']), 'state': c['state']} for c in r['cells']],
+            'cells': [{
+                'amount': float(c['amount']),
+                'recorded_amount': float(c['recorded_amount']),
+                'credit_applied': float(c['credit_applied']),
+                'balance': float(c['balance']),
+                'state': c['state'],
+                'status_label': LEDGER_STATUSES[c['state']],
+            } for c in r['cells']],
         })
 
     return Response({
@@ -97,6 +223,8 @@ def api_rent_sheet(request):
         'months': sheet['months'],
         'rows': serialized_rows,
         'monthly_totals': [float(t) for t in sheet['monthly_totals']],
+        'monthly_maximum_possible': [float(t) for t in sheet['monthly_maximum_possible']],
         'maximum_possible': float(sheet['maximum_possible']),
         'recovery': [float(rec) for rec in sheet['recovery']],
+        'manager_commission': [float(amount) for amount in sheet['manager_commission']],
     })

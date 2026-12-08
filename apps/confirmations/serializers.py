@@ -1,11 +1,25 @@
 from rest_framework import serializers
-from .models import Confirmation, PaymentAllocation
+from .models import Confirmation, OtherPaymentAllocation, PaymentAllocation
 from apps.payments.serializers import RawPaymentSerializer
 
 
 class PaymentAllocationSerializer(serializers.ModelSerializer):
     unit_name = serializers.CharField(source='unit.unit_id', read_only=True)
     property_name = serializers.CharField(source='unit.property.name', read_only=True)
+    other_amount = serializers.SerializerMethodField()
+    other_reason = serializers.SerializerMethodField()
+
+    def get_other_amount(self, allocation):
+        try:
+            return allocation.other_allocation.amount
+        except OtherPaymentAllocation.DoesNotExist:
+            return None
+
+    def get_other_reason(self, allocation):
+        try:
+            return allocation.other_allocation.reason
+        except OtherPaymentAllocation.DoesNotExist:
+            return ''
 
     class Meta:
         model = PaymentAllocation
@@ -15,6 +29,8 @@ class PaymentAllocationSerializer(serializers.ModelSerializer):
             'unit_name',
             'property_name',
             'amount',
+            'other_amount',
+            'other_reason',
             'allocation_tag',
             'payment_month',
             'payment_year',

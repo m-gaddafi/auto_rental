@@ -53,8 +53,11 @@ class Confirmation(models.Model):
 
     @property
     def allocation_total(self):
-        total = self.allocations.aggregate(total=Sum('amount'))['total'] or Decimal('0')
-        return Decimal(total)
+        totals = self.allocations.aggregate(
+            units=Sum('amount'),
+            others=Sum('other_allocation__amount'),
+        )
+        return (totals['units'] or Decimal('0')) + (totals['others'] or Decimal('0'))
 
     @property
     def confirmed_units(self):
@@ -102,3 +105,51 @@ class PaymentAllocation(models.Model):
     def __str__(self):
         unit_name = self.unit.unit_id if self.unit else 'n/a'
         return f'{unit_name} - {self.amount}'
+
+
+class OtherPaymentAllocation(models.Model):
+    payment = models.ForeignKey(
+        RawPayment,
+        on_delete=models.CASCADE,
+        related_name='other_allocations',
+    )
+    unit = models.ForeignKey(
+        Unit,
+        on_delete=models.CASCADE,
+        related_name='other_payment_allocations',
+    )
+    payment_allocation = models.OneToOneField(
+        PaymentAllocation,
+        on_delete=models.CASCADE,
+        related_name='other_allocation',
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name='other_payment_allocation_amount_positive',
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(reason=''),
+                name='other_payment_allocation_reason_required',
+            ),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if not self.reason.strip():
+            raise ValidationError({'reason': 'A reason is required for an Others amount.'})
+        if self.payment_allocation_id:
+            allocation = self.payment_allocation
+            if self.payment_id != allocation.confirmation.payment_id:
+                raise ValidationError({'payment': 'Payment must match the linked unit allocation.'})
+            if self.unit_id != allocation.unit_id:
+                raise ValidationError({'unit': 'Unit must match the linked unit allocation.'})
+
+    def __str__(self):
+        return f'{self.payment.transaction_id} - {self.unit.unit_id} - {self.amount}'

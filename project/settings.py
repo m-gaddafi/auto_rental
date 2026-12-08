@@ -104,6 +104,18 @@ LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
+PAYMENT_RECEIPT_DATETIME_FORMAT = '%d/%m/%Y %H:%M:%S'
+PAYMENT_RECEIPT_DATE_FORMATS = (
+    '%d/%m/%Y',
+    '%d/%m/%y',
+    '%d-%m-%Y',
+    '%d-%m-%y',
+    '%m/%d/%Y',
+    '%m/%d/%y',
+    '%m-%d-%Y',
+    '%m-%d-%y',
+)
+PAYMENT_RECEIPT_TIME_FORMATS = ('%H:%M:%S', '%H:%M')
 
 STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

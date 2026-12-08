@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.db import transaction
+from django.db.models import F
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
@@ -12,7 +13,7 @@ from apps.masterlog.services import sync_master_log
 from apps.payments.models import RawPayment
 from apps.payments.serializers import RawPaymentSerializer
 from apps.units.models import Unit
-from .models import Confirmation, PaymentAllocation
+from .models import Confirmation, OtherPaymentAllocation, PaymentAllocation
 from .serializers import ConfirmationSerializer
 
 
@@ -20,12 +21,18 @@ from .serializers import ConfirmationSerializer
 @permission_classes([IsManagerOrAdmin])
 def api_pending_confirmations(request):
     rejected_confirmations = Confirmation.objects.filter(verification_status='rejected').order_by('-verified_at')
+    ordering = request.query_params.get('ordering', 'newest')
+    payment_order = (
+        F('payment_datetime').asc(nulls_last=True)
+        if ordering == 'oldest'
+        else F('payment_datetime').desc(nulls_last=True)
+    )
     payments = (
         RawPayment.objects.filter(status='manual')
         .prefetch_related(
             Prefetch('confirmations', queryset=rejected_confirmations, to_attr='rejected_confirmations')
         )
-        .order_by('-payment_date', '-payment_time', '-created_at')
+        .order_by(payment_order, 'transaction_id')
     )
 
     results = []
@@ -68,26 +75,46 @@ def api_create_confirmation(request):
         )
 
     # Validate allocations and sum
+    if not isinstance(allocations_data, list):
+        return Response({'detail': 'Allocations must be a list.'}, status=status.HTTP_400_BAD_REQUEST)
+
     total_allocated = Decimal('0')
     parsed_allocations = []
     for item in allocations_data:
+        if not isinstance(item, dict):
+            return Response({'detail': 'Each allocation must be an object.'}, status=status.HTTP_400_BAD_REQUEST)
         unit_id = item.get('unit')
-        amount_val = Decimal(str(item.get('amount', 0)))
+        try:
+            amount_val = Decimal(str(item.get('amount', 0)))
+            other_amount = Decimal(str(item.get('others_amount') or 0))
+        except (ArithmeticError, TypeError, ValueError):
+            return Response({'detail': 'Allocation and Others amounts must be valid numbers.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not amount_val.is_finite() or not other_amount.is_finite() or amount_val < 0 or other_amount < 0:
+            return Response({'detail': 'Allocation amounts cannot be negative.'}, status=status.HTTP_400_BAD_REQUEST)
+        other_reason = str(item.get('others_reason') or '').strip()
+        if other_amount > 0 and not other_reason:
+            return Response({'detail': 'A reason is required when an Others amount is entered.'}, status=status.HTTP_400_BAD_REQUEST)
         tag = item.get('allocation_tag') or item.get('tag') or 'part'
         month = item.get('payment_month') or item.get('month') or ''
         year_val = item.get('payment_year') or item.get('year') or now().year
 
-        unit = Unit.objects.filter(pk=unit_id, is_active=True).first()
+        try:
+            unit = Unit.objects.filter(pk=unit_id, is_active=True).first()
+            year = int(year_val)
+        except (TypeError, ValueError):
+            return Response({'detail': f'Invalid unit or year in allocation row.'}, status=status.HTTP_400_BAD_REQUEST)
         if not unit:
             return Response({'detail': f'Unit #{unit_id} not found.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        total_allocated += amount_val
+        total_allocated += amount_val + other_amount
         parsed_allocations.append({
             'unit': unit,
             'amount': amount_val,
+            'other_amount': other_amount,
+            'other_reason': other_reason,
             'tag': tag,
             'month': month,
-            'year': int(year_val),
+            'year': year,
             'comment': item.get('comment', '').strip(),
         })
 
@@ -108,7 +135,7 @@ def api_create_confirmation(request):
         )
 
         for alloc in parsed_allocations:
-            PaymentAllocation.objects.create(
+            payment_allocation = PaymentAllocation.objects.create(
                 confirmation=confirmation,
                 unit=alloc['unit'],
                 amount=alloc['amount'],
@@ -117,6 +144,14 @@ def api_create_confirmation(request):
                 payment_year=alloc['year'],
                 comment=alloc['comment'],
             )
+            if alloc['other_amount'] > 0:
+                OtherPaymentAllocation.objects.create(
+                    payment=payment,
+                    unit=alloc['unit'],
+                    payment_allocation=payment_allocation,
+                    amount=alloc['other_amount'],
+                    reason=alloc['other_reason'],
+                )
 
         payment.matched_unit = parsed_allocations[0]['unit'] if parsed_allocations else None
         payment.status = 'manager_reviewed'
@@ -128,11 +163,20 @@ def api_create_confirmation(request):
 @api_view(['GET'])
 @permission_classes([IsAdmin])
 def api_pending_verifications(request):
+    confirmations = Confirmation.objects.filter(verification_status='pending')
+    if request.query_params.get('has_others', '').lower() in ('true', '1', 'yes'):
+        confirmations = confirmations.filter(allocations__other_allocation__isnull=False).distinct()
+    ordering = request.query_params.get('ordering', 'newest')
+    payment_order = (
+        F('payment__payment_datetime').asc(nulls_last=True)
+        if ordering == 'oldest'
+        else F('payment__payment_datetime').desc(nulls_last=True)
+    )
     confirmations = (
-        Confirmation.objects.filter(verification_status='pending')
+        confirmations
         .select_related('payment', 'selected_unit')
-        .prefetch_related('allocations__unit')
-        .order_by('-confirmed_at')
+        .prefetch_related('allocations__unit', 'allocations__other_allocation')
+        .order_by(payment_order, 'payment__transaction_id', 'id')
     )
     return Response(ConfirmationSerializer(confirmations, many=True).data)
 

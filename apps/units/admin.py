@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Property, Unit
+from .models import Property, Unit, UnitStatusPeriod
 
 
 @admin.register(Property)
@@ -24,3 +24,10 @@ class UnitAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser or request.user.is_staff
+
+
+@admin.register(UnitStatusPeriod)
+class UnitStatusPeriodAdmin(admin.ModelAdmin):
+    list_display = ('unit', 'status', 'start_month', 'end_month')
+    list_filter = ('status', 'start_month')
+    search_fields = ('unit__unit_id', 'unit__tenant_name')

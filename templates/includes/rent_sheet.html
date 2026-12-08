@@ -1,33 +1,41 @@
-<div class="table-responsive">
-  <table class="table table-bordered rent-sheet align-middle text-center{% if hide_property_column or sheet.property %} rent-sheet--frozen{% endif %}">
+<div class="table-responsive rent-sheet-scroll">
+  <table class="table table-bordered rent-sheet rent-sheet--frozen align-middle text-center">
     <thead>
       <tr>
         {% if sheet.property %}
-          <th class="text-start">{{ sheet.property.name }} / Unit</th>
+          <th class="text-start rent-sheet__unit-col">{{ sheet.property.name }} / Unit ID / Rate</th>
         {% elif not hide_property_column %}
-          <th class="text-start">Property</th>
-          <th class="text-start">Unit ID</th>
+          <th class="text-start rent-sheet__property-col">Property</th>
+          <th class="text-start rent-sheet__unit-col rent-sheet__unit-col--after-property">Unit ID / Rate</th>
         {% else %}
-          <th class="text-start">Unit ID</th>
+          <th class="text-start rent-sheet__unit-col">Unit ID / Rate</th>
         {% endif %}
-        <th class="text-end">Rate</th>
         {% for month_key, month_name in sheet.months %}<th>{{ month_name }}</th>{% endfor %}
       </tr>
     </thead>
     <tbody>
       {% for row in sheet.rows %}
       <tr>
-        {% if not sheet.property and not hide_property_column %}<td class="text-start">{{ row.unit.property|default:'-' }}</td>{% endif %}
-        <th class="text-start">{{ row.unit.unit_id }}</th>
-        <td class="text-end">UGX {{ row.unit.monthly_rate }}</td>
-        {% for cell in row.cells %}<td class="{{ cell.state }}">{% if cell.amount %}UGX {{ cell.amount }}{% else %}-{% endif %}</td>{% endfor %}
+        {% if not sheet.property and not hide_property_column %}<td class="text-start rent-sheet__property-col">{{ row.unit.property|default:'-' }}</td>{% endif %}
+        <th class="text-start rent-sheet__unit-col{% if not sheet.property and not hide_property_column %} rent-sheet__unit-col--after-property{% endif %}">
+          <div>{{ row.unit.unit_id }}</div>
+          <small class="d-block fw-normal">UGX {{ row.unit.monthly_rate }}/mo</small>
+        </th>
+        {% for cell in row.cells %}
+          <td class="{{ cell.state }}" title="{{ cell.status_label }}">
+            {% if cell.recorded_amount %}UGX {{ cell.recorded_amount }}{% else %}-{% endif %}
+            {% if cell.credit_applied %}<small class="d-block">Advance UGX {{ cell.credit_applied }}</small>{% endif %}
+            {% if cell.balance %}<small class="d-block">Due UGX {{ cell.balance }}</small>{% endif %}
+          </td>
+        {% endfor %}
       </tr>
-      {% empty %}<tr><td colspan="{% if sheet.property or hide_property_column %}{{ sheet.months|length|add:2 }}{% else %}{{ sheet.months|length|add:3 }}{% endif %}">No unit data available.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="{% if sheet.property or hide_property_column %}{{ sheet.months|length|add:1 }}{% else %}{{ sheet.months|length|add:2 }}{% endif %}">No unit data available.</td></tr>{% endfor %}
     </tbody>
     <tfoot>
-      <tr class="summary-row"><th class="text-start" colspan="{% if sheet.property or hide_property_column %}2{% else %}3{% endif %}">Maximum possible</th>{% for total in sheet.monthly_totals %}<td>UGX {{ sheet.maximum_possible }}</td>{% endfor %}</tr>
-      <tr class="summary-row"><th class="text-start" colspan="{% if sheet.property or hide_property_column %}2{% else %}3{% endif %}">Low rent collections</th>{% for total in sheet.monthly_totals %}<td>UGX {{ total }}</td>{% endfor %}</tr>
-      <tr class="summary-row"><th class="text-start" colspan="{% if sheet.property or hide_property_column %}2{% else %}3{% endif %}">Recovery</th>{% for percent in sheet.recovery %}<td>{{ percent|floatformat:2 }}%</td>{% endfor %}</tr>
+      <tr class="summary-row"><th class="text-start" colspan="{% if not sheet.property and not hide_property_column %}2{% else %}1{% endif %}">Maximum possible</th>{% for total in sheet.monthly_maximum_possible %}<td>UGX {{ total }}</td>{% endfor %}</tr>
+      <tr class="summary-row"><th class="text-start" colspan="{% if not sheet.property and not hide_property_column %}2{% else %}1{% endif %}">Collections</th>{% for total in sheet.monthly_totals %}<td>UGX {{ total }}</td>{% endfor %}</tr>
+      <tr class="summary-row"><th class="text-start" colspan="{% if not sheet.property and not hide_property_column %}2{% else %}1{% endif %}">Recovery</th>{% for percent in sheet.recovery %}<td>{{ percent|floatformat:2 }}%</td>{% endfor %}</tr>
+      <tr class="summary-row"><th class="text-start" colspan="{% if not sheet.property and not hide_property_column %}2{% else %}1{% endif %}">Manager commission (5%)</th>{% for amount in sheet.manager_commission %}<td>UGX {{ amount }}</td>{% endfor %}</tr>
     </tfoot>
   </table>
 </div>

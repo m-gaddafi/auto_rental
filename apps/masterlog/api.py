@@ -1,5 +1,5 @@
 from decimal import Decimal
-from django.db.models import Max, Min, Q, Sum
+from django.db.models import F, Max, Min, Q, Sum
 from django.utils.timezone import now
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -76,8 +76,18 @@ def api_master_log(request):
     year_param = request.query_params.get('year')
     month_param = request.query_params.get('month')
     status_param = request.query_params.get('payment_status')
+    ordering = request.query_params.get('ordering', 'newest')
 
-    qs = MasterLogEntry.objects.select_related('payment', 'unit', 'unit__property').order_by('-created_at')
+    payment_order = (
+        F('payment__payment_datetime').asc(nulls_last=True)
+        if ordering == 'oldest'
+        else F('payment__payment_datetime').desc(nulls_last=True)
+    )
+    qs = MasterLogEntry.objects.select_related('payment', 'unit', 'unit__property').order_by(
+        payment_order,
+        'payment__transaction_id',
+        'id',
+    )
 
     if query:
         qs = qs.filter(

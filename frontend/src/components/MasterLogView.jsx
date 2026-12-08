@@ -25,6 +25,7 @@ export default function MasterLogView({ showToast }) {
   const [year, setYear] = useState(currentYear.toString());
   const [month, setMonth] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [ordering, setOrdering] = useState('newest');
 
   const loadEntries = async () => {
     setLoading(true);
@@ -34,6 +35,7 @@ export default function MasterLogView({ showToast }) {
       if (year) params.year = year;
       if (month) params.month = month;
       if (statusFilter) params.payment_status = statusFilter;
+      params.ordering = ordering;
 
       const res = await api.getMasterLog(params);
       setEntries(res.data || []);
@@ -46,7 +48,7 @@ export default function MasterLogView({ showToast }) {
 
   useEffect(() => {
     loadEntries();
-  }, [year, month, statusFilter]);
+  }, [year, month, statusFilter, ordering]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -173,6 +175,17 @@ export default function MasterLogView({ showToast }) {
             <option value="overpayment">Overpayment</option>
           </select>
         </div>
+
+        <select
+          value={ordering}
+          onChange={(e) => setOrdering(e.target.value)}
+          className="form-select"
+          aria-label="Transaction date order"
+          style={{ minWidth: 140, padding: '7px 10px', fontSize: '0.85rem' }}
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
       </div>
 
       {/* Ledger Table */}
@@ -226,6 +239,7 @@ export default function MasterLogView({ showToast }) {
                       </td>
                       <td style={{ padding: '14px 18px', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
                         {item.payment_date || item.created_at?.substring(0, 10) || '—'}
+                        {item.payment_time ? ` @ ${item.payment_time}` : ''}
                       </td>
                       <td style={{ padding: '14px 18px' }}>
                         <div style={{ fontWeight: 700, color: '#ffffff' }}>

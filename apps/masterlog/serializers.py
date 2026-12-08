@@ -6,7 +6,9 @@ class MasterLogEntrySerializer(serializers.ModelSerializer):
     unit_name = serializers.CharField(source='unit.unit_id', read_only=True)
     property_name = serializers.CharField(source='unit.property.name', read_only=True)
     transaction_id = serializers.CharField(source='payment.transaction_id', read_only=True)
+    payment_datetime = serializers.DateTimeField(source='payment.payment_datetime', read_only=True)
     payment_date = serializers.DateField(source='payment.payment_date', read_only=True)
+    payment_time = serializers.TimeField(source='payment.payment_time', read_only=True)
     sender_phone = serializers.CharField(source='payment.sender_phone', read_only=True)
 
     class Meta:
@@ -15,7 +17,9 @@ class MasterLogEntrySerializer(serializers.ModelSerializer):
             'id',
             'transaction_id',
             'payment',
+            'payment_datetime',
             'payment_date',
+            'payment_time',
             'sender_phone',
             'unit',
             'unit_name',

@@ -4,8 +4,9 @@ from decimal import Decimal
 from django.db.models import Sum
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.test import APIClient
 
-from apps.confirmations.models import Confirmation, PaymentAllocation
+from apps.confirmations.models import Confirmation, OtherPaymentAllocation, PaymentAllocation
 from apps.masterlog.models import MasterLogEntry
 from apps.masterlog.services import sync_master_log
 from apps.payments.models import RawPayment
@@ -18,6 +19,92 @@ from apps.confirmations.forms import ConfirmationForm
 
 
 class PaymentAllocationTest(TestCase):
+    def test_api_persists_others_separately_and_excludes_it_from_master_ledger(self):
+        manager = CustomUser.objects.create_user(username='allocation-manager', role='manager')
+        admin = CustomUser.objects.create_superuser(username='allocation-admin', password='password')
+        payment = RawPayment.objects.create(transaction_id='TX-OTHERS-001', amount=Decimal('205000.00'))
+        unit = Unit.objects.create(unit_id='U-OTHERS', monthly_rate=Decimal('200000.00'), is_occupied=True)
+        client = APIClient()
+        client.force_authenticate(manager)
+
+        response = client.post('/api/confirmations/', {
+            'payment_id': payment.id,
+            'allocations': [{
+                'unit': unit.id,
+                'amount': '200000.00',
+                'others_amount': '5000.00',
+                'others_reason': 'Transaction fee',
+                'tag': 'full',
+                'month': 'december',
+                'year': 2026,
+            }],
+        }, format='json')
+
+        self.assertEqual(response.status_code, 201, response.data)
+        confirmation = Confirmation.objects.get(payment=payment)
+        other_allocation = OtherPaymentAllocation.objects.get(payment=payment)
+        self.assertEqual(confirmation.allocation_total, Decimal('205000.00'))
+        self.assertEqual(other_allocation.amount, Decimal('5000.00'))
+        self.assertEqual(other_allocation.reason, 'Transaction fee')
+        self.assertEqual(Decimal(response.data['allocations'][0]['other_amount']), Decimal('5000.00'))
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(admin)
+        pending = admin_client.get('/api/confirmations/verifications/?has_others=true')
+        self.assertEqual(len(pending.data), 1)
+        verify_response = admin_client.post(f'/api/confirmations/{confirmation.id}/verify/')
+        self.assertEqual(verify_response.status_code, 200)
+        self.assertEqual(
+            list(MasterLogEntry.objects.filter(payment=payment).values_list('amount_paid', flat=True)),
+            [Decimal('200000.00')],
+        )
+
+    def test_api_rejects_others_without_reason_or_unbalanced_amounts(self):
+        manager = CustomUser.objects.create_user(username='allocation-manager-validation', role='manager')
+        payment = RawPayment.objects.create(transaction_id='TX-OTHERS-002', amount=Decimal('205000.00'))
+        unit = Unit.objects.create(unit_id='U-OTHERS-VALIDATION', is_occupied=True)
+        client = APIClient()
+        client.force_authenticate(manager)
+
+        missing_reason = client.post('/api/confirmations/', {
+            'payment_id': payment.id,
+            'allocations': [{
+                'unit': unit.id,
+                'amount': '200000',
+                'others_amount': '5000',
+                'others_reason': '',
+                'month': 'december',
+                'year': 2026,
+            }],
+        }, format='json')
+        unbalanced = client.post('/api/confirmations/', {
+            'payment_id': payment.id,
+            'allocations': [{
+                'unit': unit.id,
+                'amount': '200000',
+                'others_amount': '4000',
+                'others_reason': 'Transaction fee',
+                'month': 'december',
+                'year': 2026,
+            }],
+        }, format='json')
+        no_others = client.post('/api/confirmations/', {
+            'payment_id': payment.id,
+            'allocations': [{
+                'unit': unit.id,
+                'amount': '205000',
+                'month': 'december',
+                'year': 2026,
+            }],
+        }, format='json')
+
+        self.assertEqual(missing_reason.status_code, 400)
+        self.assertIn('reason', missing_reason.data['detail'])
+        self.assertEqual(unbalanced.status_code, 400)
+        self.assertEqual(no_others.status_code, 201)
+        self.assertFalse(OtherPaymentAllocation.objects.filter(payment=payment).exists())
+        self.assertEqual(Confirmation.objects.filter(payment=payment).count(), 1)
+
     def test_admin_verification_creates_master_log_by_unit_and_month(self):
         payment = RawPayment.objects.create(
             transaction_id='TX-VERIFY-001',
@@ -221,7 +308,7 @@ class PaymentAllocationTest(TestCase):
         self.assertEqual(confirmation.confirmation_comment, '')
         self.assertEqual(payment.status, 'confirmed')
 
-    def test_parse_single_mtn_text_supports_mm_dd_yy_dates(self):
+    def test_parse_single_mtn_text_uses_day_month_year_dates(self):
         data = parse_single_mtn_text(
             'TxnID: TX-123\n'
             'Date: 08-05-26\n'
@@ -231,6 +318,6 @@ class PaymentAllocationTest(TestCase):
             'Amount: UGX 500000'
         )
 
-        self.assertEqual(data['payment_date'].isoformat(), '2026-08-05')
+        self.assertEqual(data['payment_date'].isoformat(), '2026-05-08')
         self.assertEqual(data['payment_time'].isoformat(), '15:20:00')
         self.assertEqual(data['amount'], Decimal('500000'))

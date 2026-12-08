@@ -1,5 +1,5 @@
 from django.contrib.auth.decorators import login_required
-from django.db.models import Max, Min, Q
+from django.db.models import F, Max, Min, Q
 from django.shortcuts import render
 from django.utils.timezone import now
 
@@ -17,7 +17,17 @@ def master_log(request):
         year = int(request.GET.get('year', now().year))
     except (TypeError, ValueError):
         year = now().year
-    search_results = MasterLogEntry.objects.select_related('payment', 'unit').order_by('-created_at')
+    ordering = request.GET.get('ordering', 'newest')
+    payment_order = (
+        F('payment__payment_datetime').asc(nulls_last=True)
+        if ordering == 'oldest'
+        else F('payment__payment_datetime').desc(nulls_last=True)
+    )
+    search_results = MasterLogEntry.objects.select_related('payment', 'unit').order_by(
+        payment_order,
+        'payment__transaction_id',
+        'id',
+    )
     if query:
         search_results = search_results.filter(
             Q(payment__transaction_id__icontains=query)
@@ -31,6 +41,7 @@ def master_log(request):
         'sheet': build_rent_sheet(year),
         'hide_property_column': True,
         'query': query,
+        'ordering': ordering,
         'search_results': search_results[:50],
     })
 

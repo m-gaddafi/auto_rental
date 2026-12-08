@@ -57,6 +57,8 @@ class ConfirmationForm(forms.Form):
                 'index': index,
                 'unit': self[f'allocation_unit_{index}'],
                 'amount': self[f'allocation_amount_{index}'],
+                'others_amount': self[f'allocation_others_amount_{index}'],
+                'others_reason': self[f'allocation_others_reason_{index}'],
                 'tag': self[f'allocation_tag_{index}'],
                 'month': self[f'allocation_month_{index}'],
                 'year': self[f'allocation_year_{index}'],
@@ -73,6 +75,12 @@ class ConfirmationForm(forms.Form):
             f'{unit.property.name} — {unit.unit_id}' if unit.property else unit.unit_id
         )
         self.fields[f'allocation_amount_{index}'] = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False, label='Amount')
+        self.fields[f'allocation_others_amount_{index}'] = forms.DecimalField(
+            max_digits=12, decimal_places=2, min_value=0, required=False, label='Others amount',
+        )
+        self.fields[f'allocation_others_reason_{index}'] = forms.CharField(
+            max_length=255, required=False, label='Others reason',
+        )
         self.fields[f'allocation_tag_{index}'] = forms.ChoiceField(choices=self.ALLOCATION_TAG_CHOICES, required=False, label='Tag')
         self.fields[f'allocation_month_{index}'] = forms.ChoiceField(
             choices=self.MONTH_CHOICES, initial=current_month, required=False, label='Month',
@@ -86,15 +94,20 @@ class ConfirmationForm(forms.Form):
         for index in self.allocation_indexes:
             unit = self.cleaned_data.get(f'allocation_unit_{index}')
             amount = self.cleaned_data.get(f'allocation_amount_{index}')
+            others_amount = self.cleaned_data.get(f'allocation_others_amount_{index}') or Decimal('0')
+            others_reason = (self.cleaned_data.get(f'allocation_others_reason_{index}') or '').strip()
             tag = (self.cleaned_data.get(f'allocation_tag_{index}') or '').strip()
             month = (self.cleaned_data.get(f'allocation_month_{index}') or '').strip()
             year = self.cleaned_data.get(f'allocation_year_{index}')
 
-            if not any([unit, amount, tag, month, year]):
+            if not any([unit, amount, others_amount, others_reason, tag, month, year]):
                 continue
 
             if not unit or amount in (None, '') or not tag or not month or not year:
                 self.add_error(None, f'Please complete every field for allocation row {index}.')
+                continue
+            if others_amount > 0 and not others_reason:
+                self.add_error(None, f'Enter a reason for the Others amount in allocation row {index}.')
                 continue
 
             try:
@@ -106,6 +119,8 @@ class ConfirmationForm(forms.Form):
             rows.append({
                 'unit': unit,
                 'amount': amount_value,
+                'others_amount': others_amount,
+                'others_reason': others_reason,
                 'tag': tag or 'part',
                 'month': month,
                 'year': int(year) if year else None,

@@ -7,7 +7,6 @@ import {
   AlertCircle,
   RotateCw,
   ArrowRight,
-  ClipboardPaste,
   FileText
 } from 'lucide-react';
 import { api } from '../api';
@@ -18,10 +17,10 @@ export default function ImportReceiptsView({
   showToast,
   onRefreshStats
 }) {
-  const [rawText, setRawText] = useState('');
   const [file, setFile] = useState(null);
   const [parsing, setParsing] = useState(false);
   const [preview, setPreview] = useState([]);
+  const [failedRows, setFailedRows] = useState([]);
   const [importing, setImporting] = useState(false);
 
   // Sample MTN Mobile Money SMS receipt template for quick 1-click test
@@ -29,29 +28,35 @@ export default function ImportReceiptsView({
 TxnID: MTN892178343 Date: 06/10/2026 Time: 11:30 From: Sarah Namubiru Tel: 256782654321 Amount: UGX 600,000
 TxnID: MTN892178344 Date: 06/10/2026 Time: 14:00 From: Peter Mukasa Tel: 256701987654 Amount: UGX 1,000,000`;
 
-  const handleInsertSample = () => {
-    setRawText(sampleSms);
+  const handleParseSample = async () => {
     setFile(null);
+    setParsing(true);
+    try {
+      const res = await api.parsePayments({ raw_text: sampleSms });
+      setPreview(res.data.transactions || []);
+      setFailedRows(res.data.failed_rows || []);
+      showToast(`Detected ${res.data.count} sample receipt(s)! Review matching units below.`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to parse sample receipts', 'error');
+    } finally {
+      setParsing(false);
+    }
   };
 
   const handleParse = async () => {
-    if (!rawText.trim() && !file) {
-      showToast('Please paste SMS receipt text or choose an Excel/Word file', 'error');
+    if (!file) {
+      showToast('Choose an Excel or Word file to parse', 'error');
       return;
     }
 
     setParsing(true);
     try {
-      let res;
-      if (file) {
-        const formData = new FormData();
-        formData.append('file', file);
-        res = await api.parsePayments(formData);
-      } else {
-        res = await api.parsePayments({ raw_text: rawText });
-      }
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.parsePayments(formData);
 
       setPreview(res.data.transactions || []);
+      setFailedRows(res.data.failed_rows || []);
       showToast(`Detected ${res.data.count} receipt(s)! Review matching units below.`, 'success');
     } catch (err) {
       showToast(err.message || 'Failed to parse payments', 'error');
@@ -76,9 +81,13 @@ TxnID: MTN892178344 Date: 06/10/2026 Time: 14:00 From: Peter Mukasa Tel: 2567019
     setImporting(true);
     try {
       const res = await api.importPayments(preview);
-      showToast(res.data.detail, 'success');
+      const failedCount = failedRows.length + (res.data.failed_count || 0);
+      showToast(
+        `Import summary: ${res.data.imported_count || 0} imported, ${res.data.duplicate_count || 0} duplicates, ${failedCount} failed.`,
+        failedCount || res.data.duplicate_count ? 'info' : 'success'
+      );
       setPreview([]);
-      setRawText('');
+      setFailedRows([]);
       setFile(null);
       if (onRefreshStats) onRefreshStats();
       // Jump to Confirmations queue
@@ -113,57 +122,23 @@ TxnID: MTN892178344 Date: 06/10/2026 Time: 14:00 From: Peter Mukasa Tel: 2567019
             <span>Import & Ingest Payment Receipts</span>
           </h1>
           <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-            Parse MTN Mobile Money SMS notifications or upload bank spreadsheets (.xlsx) and Word tables (.docx)
+            Import Mobile Money receipts or upload bank spreadsheets (.xlsx) and Word tables (.docx)
           </p>
         </div>
-
         <button
-          onClick={handleInsertSample}
+          onClick={handleParseSample}
+          disabled={parsing}
           className="btn btn-secondary btn-sm"
-          title="Fill sample SMS receipts"
+          title="Parse a sample MTN SMS receipt"
         >
-          <Sparkles size={14} color="#fbbf24" />
+          {parsing ? <RotateCw size={14} className="pulse" /> : <Sparkles size={14} color="#fbbf24" />}
           <span>Insert Sample MTN SMS</span>
         </button>
       </div>
 
       {/* Input Options Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: 24 }}>
-        {/* Method 1: Text Paste */}
-        <div className="glass-panel" style={{ padding: 24, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <ClipboardPaste size={18} color="#818cf8" />
-            <h2 style={{ fontSize: '1rem' }}>Paste SMS Notification Texts</h2>
-          </div>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
-            Paste one or multiple MTN Mobile Money SMS transaction alerts.
-          </p>
-          <textarea
-            rows={8}
-            placeholder={`TxnID: 10928374 Date: 05/10/2026 Time: 12:30 From: John Doe Tel: 256770000000 Amount: UGX 500,000`}
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            className="form-textarea"
-            style={{
-              flex: 1,
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.825rem',
-              resize: 'vertical',
-              marginBottom: 16
-            }}
-          />
-          <button
-            onClick={handleParse}
-            disabled={parsing || !rawText.trim()}
-            className="btn btn-primary"
-            style={{ alignSelf: 'flex-start' }}
-          >
-            {parsing ? <RotateCw size={15} className="pulse" /> : <Sparkles size={15} />}
-            <span>Parse SMS Receipts</span>
-          </button>
-        </div>
-
-        {/* Method 2: Document Upload */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 24 }}>
+        {/* Document Upload */}
         <div className="glass-panel" style={{ padding: 24, display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
             <Upload size={18} color="#10b981" />
@@ -216,6 +191,21 @@ TxnID: MTN892178344 Date: 06/10/2026 Time: 14:00 From: Peter Mukasa Tel: 2567019
       </div>
 
       {/* Preview & Unit Matching Section */}
+      {failedRows.length > 0 && (
+        <div className="glass-panel" style={{ padding: 20 }}>
+          <h2 style={{ fontSize: '1rem', marginBottom: 10, color: '#fbbf24' }}>
+            Unreadable rows ({failedRows.length})
+          </h2>
+          <ul style={{ margin: 0, paddingLeft: 22, color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            {failedRows.map((failure, index) => (
+              <li key={`${failure.row}-${index}`}>
+                Row {failure.row}: {failure.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {preview.length > 0 && (
         <div className="glass-panel" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{

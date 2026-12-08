@@ -11,6 +11,7 @@ class RawPaymentSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'transaction_id',
+            'payment_datetime',
             'payment_date',
             'payment_time',
             'sender_name',

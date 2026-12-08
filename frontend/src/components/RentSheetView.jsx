@@ -140,9 +140,8 @@ export default function RentSheetView({ properties }) {
           <table className="rent-table">
             <thead>
               <tr>
-                <th className="sticky-col" style={{ width: 140 }}>Unit ID</th>
-                <th className="sticky-col-2" style={{ width: 140 }}>Monthly Rate</th>
-                <th style={{ minWidth: 100 }}>Unit Status</th>
+                <th className="sticky-col" style={{ width: 220 }}>Unit ID / Rate</th>
+                <th className="sticky-col-2" style={{ width: 120 }}>Unit Status</th>
                 {sheet.months.map(([key, label]) => (
                   <th key={key} style={{ minWidth: 105, textTransform: 'capitalize' }}>
                     {label.substring(0, 3)}
@@ -153,7 +152,7 @@ export default function RentSheetView({ properties }) {
             <tbody>
               {sheet.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={15} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+                  <td colSpan={14} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
                     No units enrolled for this filter.
                   </td>
                 </tr>
@@ -165,19 +164,15 @@ export default function RentSheetView({ properties }) {
                       <div style={{ fontWeight: 700, color: 'inherit', fontSize: '0.875rem' }}>
                         {row.unit.unit_id}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'inherit' }}>
+                      <div style={{ fontSize: '0.72rem', color: 'inherit', fontFamily: 'var(--font-mono)' }}>
+                        UGX {formatMoney(row.unit.monthly_rate)}/mo
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: 'inherit' }}>
                         {row.unit.property_name || 'No Property'}
                       </div>
                     </td>
 
-                    {/* Monthly Rate Sticky */}
                     <td className={`sticky-col-2 ${row.unit.is_occupied ? '' : 'rent-cell-vacant'}`}>
-                      <div style={{ fontSize: '0.75rem', color: 'inherit', fontFamily: 'var(--font-mono)' }}>
-                        UGX {formatMoney(row.unit.monthly_rate)}/mo
-                      </div>
-                    </td>
-
-                    <td className={row.unit.is_occupied ? '' : 'rent-cell-vacant'}>
                       <span className={`badge ${row.unit.is_occupied ? 'badge-emerald' : 'badge-rose'}`}>
                         {row.unit.is_occupied ? 'Occupied' : 'Vacant'}
                       </span>
@@ -185,17 +180,10 @@ export default function RentSheetView({ properties }) {
 
                     {/* 12 Months Cells */}
                     {row.cells.map((cell, idx) => {
-                      const isCurrentMonth = year === currentYear && idx === new Date().getMonth();
-                      const cellClass = !row.unit.is_occupied
-                        ? 'rent-cell-vacant'
-                        : Number(cell.amount) > Number(row.unit.monthly_rate)
-                        ? 'rent-cell-advance'
-                        : isCurrentMonth && Number(cell.amount) < Number(row.unit.monthly_rate)
-                        ? 'rent-cell-current-unpaid'
-                        : 'rent-cell-default';
+                      const cellClass = `rent-cell-${cell.state}`;
                       return (
                         <td key={idx} className={cellClass}>
-                          {cell.amount > 0 ? formatMoney(cell.amount) : '—'}
+                          <div>{Number(cell.recorded_amount) > 0 ? formatMoney(cell.recorded_amount) : '—'}</div>
                         </td>
                       );
                     })}
@@ -205,10 +193,14 @@ export default function RentSheetView({ properties }) {
 
               {/* Monthly Totals Row */}
               <tr className="summary-row">
-                <td className="sticky-col" style={{ background: '#ffffff', fontWeight: 800 }}>TOTAL REVENUE</td>
-                <td className="sticky-col-2" style={{ background: '#ffffff', color: '#4b5563', fontSize: '0.75rem' }}>
-                  Total Collected
-                </td>
+                <td colSpan={2} style={{ background: '#ffffff', fontWeight: 800 }}>MAXIMUM POSSIBLE</td>
+                {sheet.monthly_maximum_possible.map((amount, idx) => (
+                  <td key={idx}>{formatMoney(amount)}</td>
+                ))}
+              </tr>
+
+              <tr className="summary-row">
+                <td colSpan={2} style={{ background: '#ffffff', fontWeight: 800 }}>COLLECTIONS</td>
                 {sheet.monthly_totals.map((total, idx) => (
                   <td key={idx} style={{ color: total > 0 ? '#34d399' : '#94a3b8' }}>
                     {total > 0 ? formatMoney(total) : '0'}
@@ -218,10 +210,7 @@ export default function RentSheetView({ properties }) {
 
               {/* Recovery % Row */}
               <tr className="summary-row">
-                <td className="sticky-col" style={{ background: '#ffffff', fontWeight: 800 }}>RECOVERY %</td>
-                <td className="sticky-col-2" style={{ background: '#ffffff', color: '#4b5563', fontSize: '0.75rem' }}>
-                  Collected vs Target
-                </td>
+                <td colSpan={2} style={{ background: '#ffffff', fontWeight: 800 }}>RECOVERY %</td>
                 {sheet.recovery.map((rate, idx) => {
                   const num = Number(rate);
                   const isHigh = num >= 90;
@@ -235,6 +224,13 @@ export default function RentSheetView({ properties }) {
                     </td>
                   );
                 })}
+              </tr>
+
+              <tr className="summary-row">
+                <td colSpan={2} style={{ background: '#ffffff', fontWeight: 800 }}>MANAGER COMMISSION (5%)</td>
+                {sheet.manager_commission.map((amount, idx) => (
+                  <td key={idx}>{formatMoney(amount)}</td>
+                ))}
               </tr>
             </tbody>
           </table>

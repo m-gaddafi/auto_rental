@@ -287,7 +287,9 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Rent Sheet Grid Table Styling */
 .rent-sheet-wrapper {
-  overflow-x: auto;
+  max-height: 70vh;
+  overflow: auto;
+  position: relative;
   border-radius: var(--radius-md);
   border: 1px solid #d1d5db;
   background: #ffffff;
@@ -295,7 +297,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .rent-table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.85rem;
@@ -303,6 +306,9 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .rent-table th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   padding: 12px 14px;
   background: #f3f4f6;
   color: #1f2937;
@@ -324,10 +330,15 @@ h1, h2, h3, h4, h5, h6 {
 .rent-table th.sticky-col-2,
 .rent-table td.sticky-col-2 {
   position: sticky;
-  left: 140px;
+  left: 220px;
   background: #ffffff;
   z-index: 2;
   text-align: left;
+}
+
+.rent-table th.sticky-col,
+.rent-table th.sticky-col-2 {
+  z-index: 7;
 }
 
 .rent-table td {
@@ -340,9 +351,20 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 0.8125rem;
 }
 
-.rent-cell-default {
+.rent-cell-paid-full {
   background: #ffffff !important;
   color: #1f2937 !important;
+}
+
+.rent-cell-not-paid {
+  background: #f3f4f6 !important;
+  color: #6b7280 !important;
+}
+
+.rent-cell-paid-partial {
+  background: #fb923c !important;
+  color: #431407 !important;
+  font-weight: 600;
 }
 
 .rent-cell-current-unpaid {
@@ -361,6 +383,12 @@ h1, h2, h3, h4, h5, h6 {
   background: #dc2626 !important;
   color: #ffffff !important;
   font-weight: 600;
+}
+
+.rent-cell-left-unpaid {
+  background: #111827 !important;
+  color: #ffffff !important;
+  font-weight: 700;
 }
 
 .summary-row td {
