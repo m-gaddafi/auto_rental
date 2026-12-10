@@ -65,7 +65,12 @@ def api_create_confirmation(request):
         return Response({'detail': 'payment_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
     payment = get_object_or_404(RawPayment, pk=payment_id)
-    comment = data.get('confirmation_comment', '').strip()
+    comment = str(data.get('confirmation_comment') or '').strip()
+    if not comment:
+        return Response(
+            {'detail': 'Add the comment or note.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     allocations_data = data.get('allocations', [])
 
     if not allocations_data:

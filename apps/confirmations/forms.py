@@ -34,9 +34,9 @@ class ConfirmationForm(forms.Form):
     confirmation_comment = forms.CharField(
         widget=forms.Textarea(attrs={'rows': 3}),
         max_length=200,
-        required=False,
+        required=True,
         label='Manager comment',
-        help_text='Optional manager note.',
+        help_text='Required manager note.',
     )
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

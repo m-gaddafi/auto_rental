@@ -74,15 +74,17 @@ export default function DashboardView({
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setActiveTab('import')}
-              className="btn btn-primary"
-            >
-              <FileSpreadsheet size={16} />
-              <span>Import Receipts</span>
-            </button>
-          </div>
+          {(currentUser?.role === 'admin' || currentUser?.is_superuser || currentUser?.is_staff) && (
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setActiveTab('import')}
+                className="btn btn-primary"
+              >
+                <FileSpreadsheet size={16} />
+                <span>Import Receipts</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

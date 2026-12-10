@@ -266,7 +266,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'import' && (
+          {isAdmin && activeTab === 'import' && (
             <ImportReceiptsView
               units={units}
               setActiveTab={setActiveTab}
@@ -319,6 +319,7 @@ export default function App() {
         isOpen={isSetupOpen}
         onClose={() => setIsSetupOpen(false)}
         showToast={showToast}
+        currentUser={currentUser}
         properties={properties}
         units={units}
         onAddProperty={() => {

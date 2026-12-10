@@ -62,6 +62,15 @@ export const api = {
     }),
 
   getUsers: () => request('/users/'),
+  updateUser: (id, data) =>
+    request(`/users/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteUser: (id) =>
+    request(`/users/${id}/`, {
+      method: 'DELETE',
+    }),
 
   // Dashboard
   getDashboardStats: () => request('/dashboard/'),

@@ -37,7 +37,7 @@ export default function Sidebar({
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'rent-sheet', label: 'Rent Ledger', icon: TableProperties },
     { id: 'units', label: 'Properties & Units', icon: Building2 },
-    { id: 'import', label: 'Import Receipts', icon: FileSpreadsheet },
+    ...(isAdmin ? [{ id: 'import', label: 'Import Receipts', icon: FileSpreadsheet }] : []),
     {
       id: 'confirmations',
       label: 'Payment Allocation',

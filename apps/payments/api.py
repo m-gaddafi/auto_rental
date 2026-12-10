@@ -4,7 +4,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, permission_classes
-from accounts.permissions import IsManagerOrAdmin
+from accounts.permissions import IsAdmin, IsManagerOrAdmin
 from rest_framework.response import Response
 
 from apps.units.models import Unit
@@ -46,7 +46,7 @@ class RawPaymentViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 @api_view(['POST'])
-@permission_classes([IsManagerOrAdmin])
+@permission_classes([IsAdmin])
 def api_parse_payments(request):
     raw_text = request.data.get('raw_text', '')
     uploaded_file = request.FILES.get('file')
@@ -111,7 +111,7 @@ def api_parse_payments(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsManagerOrAdmin])
+@permission_classes([IsAdmin])
 def api_import_payments(request):
     transactions = request.data.get('transactions', [])
     if not isinstance(transactions, list) or not transactions:

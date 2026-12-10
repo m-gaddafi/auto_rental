@@ -101,13 +101,31 @@ class PaymentImportTest(TestCase):
 
 class PaymentImportAPITest(TestCase):
     def setUp(self):
-        manager = CustomUser.objects.create_user(
+        self.admin = CustomUser.objects.create_user(
             username='payment-manager',
+            password='password',
+            role='admin',
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+
+    def test_manager_cannot_parse_or_import_receipts(self):
+        manager = CustomUser.objects.create_user(
+            username='receipt-manager',
             password='password',
             role='manager',
         )
-        self.client = APIClient()
         self.client.force_authenticate(manager)
+
+        parse_response = self.client.post('/api/payments/parse/', {'raw_text': 'sample'})
+        import_response = self.client.post(
+            '/api/payments/import/',
+            {'transactions': [{'transaction_id': 'TX-MANAGER', 'amount': '1000'}]},
+            format='json',
+        )
+
+        self.assertEqual(parse_response.status_code, 403)
+        self.assertEqual(import_response.status_code, 403)
 
     def test_import_reports_duplicates_and_failed_rows_without_updating_duplicates(self):
         existing = RawPayment.objects.create(

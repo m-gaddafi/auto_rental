@@ -6,9 +6,8 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from accounts.permissions import is_admin
 
-def can_paste_payments(user):
-    return user.is_authenticated and getattr(user, 'role', '') in ('admin', 'manager')
 from apps.units.models import Unit
 from .forms import PaymentIngestForm
 from .models import RawPayment
@@ -48,7 +47,7 @@ def _session_payment_sort_key(serialised):
 
 
 @login_required
-@user_passes_test(can_paste_payments)
+@user_passes_test(is_admin)
 def ingest_payments(request):
     if request.method == 'POST':
         form = PaymentIngestForm(request.POST, request.FILES)
@@ -85,7 +84,7 @@ def ingest_payments(request):
 
 
 @login_required
-@user_passes_test(can_paste_payments)
+@user_passes_test(is_admin)
 def review_payments(request):
     preview = request.session.get(PREVIEW_SESSION_KEY, [])
     failed_rows = request.session.get(PREVIEW_FAILURES_SESSION_KEY, [])

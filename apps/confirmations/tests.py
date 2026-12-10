@@ -29,6 +29,7 @@ class PaymentAllocationTest(TestCase):
 
         response = client.post('/api/confirmations/', {
             'payment_id': payment.id,
+            'confirmation_comment': 'December rent allocation',
             'allocations': [{
                 'unit': unit.id,
                 'amount': '200000.00',
@@ -68,6 +69,7 @@ class PaymentAllocationTest(TestCase):
 
         missing_reason = client.post('/api/confirmations/', {
             'payment_id': payment.id,
+            'confirmation_comment': 'December rent allocation',
             'allocations': [{
                 'unit': unit.id,
                 'amount': '200000',
@@ -79,6 +81,7 @@ class PaymentAllocationTest(TestCase):
         }, format='json')
         unbalanced = client.post('/api/confirmations/', {
             'payment_id': payment.id,
+            'confirmation_comment': 'December rent allocation',
             'allocations': [{
                 'unit': unit.id,
                 'amount': '200000',
@@ -90,6 +93,7 @@ class PaymentAllocationTest(TestCase):
         }, format='json')
         no_others = client.post('/api/confirmations/', {
             'payment_id': payment.id,
+            'confirmation_comment': 'December rent allocation',
             'allocations': [{
                 'unit': unit.id,
                 'amount': '205000',
@@ -104,6 +108,28 @@ class PaymentAllocationTest(TestCase):
         self.assertEqual(no_others.status_code, 201)
         self.assertFalse(OtherPaymentAllocation.objects.filter(payment=payment).exists())
         self.assertEqual(Confirmation.objects.filter(payment=payment).count(), 1)
+
+    def test_api_requires_manager_comment_before_creating_confirmation(self):
+        manager = CustomUser.objects.create_user(username='allocation-manager-note', role='manager')
+        payment = RawPayment.objects.create(transaction_id='TX-NOTE-REQUIRED', amount=Decimal('5000.00'))
+        unit = Unit.objects.create(unit_id='U-NOTE-REQUIRED', is_occupied=True)
+        client = APIClient()
+        client.force_authenticate(manager)
+
+        response = client.post('/api/confirmations/', {
+            'payment_id': payment.id,
+            'confirmation_comment': '   ',
+            'allocations': [{
+                'unit': unit.id,
+                'amount': '5000.00',
+                'month': 'december',
+                'year': 2026,
+            }],
+        }, format='json')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['detail'], 'Add the comment or note.')
+        self.assertFalse(Confirmation.objects.filter(payment=payment).exists())
 
     def test_admin_verification_creates_master_log_by_unit_and_month(self):
         payment = RawPayment.objects.create(
@@ -232,7 +258,7 @@ class PaymentAllocationTest(TestCase):
         ).values_list('payment_status', flat=True)
         self.assertEqual(set(statuses), {'full'})
 
-    def test_manager_comment_is_optional_on_confirmation_form(self):
+    def test_manager_comment_is_required_on_confirmation_form(self):
         unit = Unit.objects.create(unit_id='U-101', is_occupied=True)
         form = ConfirmationForm(
             data={
@@ -246,8 +272,8 @@ class PaymentAllocationTest(TestCase):
             }
         )
 
-        self.assertTrue(form.is_valid())
-        self.assertEqual(form.cleaned_data['confirmation_comment'], '')
+        self.assertFalse(form.is_valid())
+        self.assertIn('confirmation_comment', form.errors)
 
     def test_allocation_defaults_to_the_current_month_and_year(self):
         form = ConfirmationForm(initial={'payment_id': 1})

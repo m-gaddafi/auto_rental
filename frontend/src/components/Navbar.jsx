@@ -22,12 +22,13 @@ export default function Navbar({
 }) {
   const pendingCount = stats?.pending_count || 0;
   const pendingVerifications = stats?.pending_verifications || 0;
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.is_superuser || currentUser?.is_staff;
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'rent-sheet', label: 'Rent Ledger', icon: TableProperties },
     { id: 'units', label: 'Properties & Units', icon: Building2 },
-    { id: 'import', label: 'Import Receipts', icon: FileSpreadsheet },
+    ...(isAdmin ? [{ id: 'import', label: 'Import Receipts', icon: FileSpreadsheet }] : []),
     {
       id: 'confirmations',
       label: 'Payment Allocation',

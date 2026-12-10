@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { X, UserPlus, Users, Building2, Settings2, Trash2, PlusCircle } from 'lucide-react';
+import { X, UserPlus, Users, Building2, Settings2, Trash2, PlusCircle, ChevronDown, Pencil } from 'lucide-react';
 import { api } from '../api';
 
-export default function SetupModal({ isOpen, onClose, showToast, properties, units, refreshData, onAddProperty, onAddUnit }) {
+export default function SetupModal({ isOpen, onClose, showToast, currentUser, properties, units, refreshData, onAddProperty, onAddUnit }) {
   const [activeTab, setActiveTab] = useState('users');
   const [users, setUsers] = useState([]);
+  const [openUserMenuId, setOpenUserMenuId] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
   
   // Create User Form State
   const [username, setUsername] = useState('');
@@ -30,7 +32,7 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
     e.preventDefault();
     try {
       await api.createManager({ username, email, password });
-      showToast('Manager created successfully!', 'success');
+      showToast(`Manager ${username.trim()} has been created successfully`, 'success');
       setUsername('');
       setEmail('');
       setPassword('');
@@ -40,22 +42,59 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
     }
   };
 
-  const handleDeleteUnit = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this unit?')) return;
+  const handleEditUser = (user) => {
+    setEditingUser({ id: user.id, username: user.username, email: user.email || '' });
+    setOpenUserMenuId(null);
+  };
+
+  const handleSaveUser = async () => {
+    if (!editingUser.username.trim()) {
+      showToast('Username is required', 'error');
+      return;
+    }
+
     try {
-      await api.deleteUnit(id);
-      showToast('Unit deleted.', 'success');
+      await api.updateUser(editingUser.id, {
+        username: editingUser.username.trim(),
+        email: editingUser.email.trim(),
+      });
+      showToast(`Manager ${editingUser.username.trim()} has been updated successfully`, 'success');
+      setEditingUser(null);
+      loadUsers();
+    } catch (err) {
+      showToast(err.message || 'Failed to update manager', 'error');
+    }
+  };
+
+  const handleDeleteUser = async (user) => {
+    if (!window.confirm(`Do you want to delete manager "${user.username}"?`)) return;
+    try {
+      await api.deleteUser(user.id);
+      showToast(`Manager ${user.username} has been deleted successfully`, 'success');
+      setOpenUserMenuId(null);
+      setEditingUser(null);
+      loadUsers();
+    } catch (err) {
+      showToast(err.message || 'Failed to delete manager', 'error');
+    }
+  };
+
+  const handleDeleteUnit = async (unit) => {
+    if (!window.confirm(`Do you want to delete unit ${unit.unit_id}?`)) return;
+    try {
+      await api.deleteUnit(unit.id);
+      showToast(`Unit ${unit.unit_id} has been successfully deleted`, 'success');
       refreshData();
     } catch (err) {
       showToast(err.message, 'error');
     }
   };
 
-  const handleDeleteProperty = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this property? This will also delete all associated units.')) return;
+  const handleDeleteProperty = async (property) => {
+    if (!window.confirm(`Do you want to delete property "${property.name}"? This will also delete all associated units.`)) return;
     try {
-      await api.deleteProperty(id);
-      showToast('Property deleted.', 'success');
+      await api.deleteProperty(property.id);
+      showToast(`Property "${property.name}" has been successfully deleted`, 'success');
       refreshData();
     } catch (err) {
       showToast(err.message, 'error');
@@ -178,7 +217,7 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
             {activeTab === 'users' && (
               <div>
                 <h3 style={{ marginTop: 0, marginBottom: 20 }}>Existing Users</h3>
-                <div style={{ background: 'var(--bg-app)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', overflow: 'hidden' }}>
+                <div style={{ background: 'var(--bg-app)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', overflow: 'visible' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
                     <thead>
                       <tr style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid var(--border-subtle)', textAlign: 'left' }}>
@@ -186,14 +225,34 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
                         <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>Username</th>
                         <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>Email</th>
                         <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>Role</th>
+                        <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {users.map(u => (
                         <tr key={u.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                           <td style={{ padding: '12px 16px' }}>{u.id}</td>
-                          <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>{u.username}</td>
-                          <td style={{ padding: '12px 16px' }}>{u.email}</td>
+                          <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
+                            {editingUser?.id === u.id ? (
+                              <input
+                                aria-label="Manager username"
+                                className="form-input"
+                                value={editingUser.username}
+                                onChange={(event) => setEditingUser({ ...editingUser, username: event.target.value })}
+                              />
+                            ) : u.username}
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            {editingUser?.id === u.id ? (
+                              <input
+                                type="email"
+                                aria-label="Manager email"
+                                className="form-input"
+                                value={editingUser.email}
+                                onChange={(event) => setEditingUser({ ...editingUser, email: event.target.value })}
+                              />
+                            ) : u.email}
+                          </td>
                           <td style={{ padding: '12px 16px' }}>
                             <span style={{
                               padding: '4px 8px', borderRadius: 4, fontSize: '0.75rem', fontWeight: 700,
@@ -202,6 +261,58 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
                             }}>
                               {u.role || (u.is_superuser ? 'admin' : 'user')}
                             </span>
+                          </td>
+                          <td style={{ padding: '12px 16px', position: 'relative' }}>
+                            {editingUser?.id === u.id ? (
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button type="button" className="btn btn-primary btn-sm" onClick={handleSaveUser}>Save</button>
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingUser(null)}>Cancel</button>
+                              </div>
+                            ) : u.role === 'manager' && u.id !== currentUser?.id ? (
+                              <div style={{ position: 'relative', display: 'inline-block' }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  aria-haspopup="menu"
+                                  aria-expanded={openUserMenuId === u.id}
+                                  onClick={() => setOpenUserMenuId(openUserMenuId === u.id ? null : u.id)}
+                                >
+                                  <span>Modify</span>
+                                  <ChevronDown size={14} />
+                                </button>
+                                {openUserMenuId === u.id && (
+                                  <div role="menu" style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 4px)',
+                                    right: 0,
+                                    zIndex: 20,
+                                    minWidth: 140,
+                                    padding: 4,
+                                    background: 'var(--bg-surface)',
+                                    border: '1px solid var(--border-medium)',
+                                    borderRadius: 'var(--radius-md)',
+                                    boxShadow: 'var(--shadow-lg)'
+                                  }}>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => handleEditUser(u)}
+                                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', color: '#fff', background: 'transparent', border: 0, cursor: 'pointer', textAlign: 'left' }}
+                                    >
+                                      <Pencil size={14} /> Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => handleDeleteUser(u)}
+                                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', color: '#fb7185', background: 'transparent', border: 0, cursor: 'pointer', textAlign: 'left' }}
+                                    >
+                                      <Trash2 size={14} /> Delete
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            ) : '—'}
                           </td>
                         </tr>
                       ))}
@@ -248,7 +359,7 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
                     <div key={p.id} style={{ marginBottom: 24, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
                         <div style={{ fontWeight: 700, color: '#fff', fontSize: '1.1rem' }}>{p.name}</div>
-                        <button onClick={() => handleDeleteProperty(p.id)} className="btn btn-sm" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                        <button onClick={() => handleDeleteProperty(p)} className="btn btn-sm" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
                           <Trash2 size={14} /> Delete Property
                         </button>
                       </div>
@@ -270,7 +381,7 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
                                   <td style={{ padding: '10px 0', fontWeight: 600, color: '#fff' }}>{u.unit_id}</td>
                                   <td style={{ padding: '10px 0' }}>{u.tenant_name || '-'}</td>
                                   <td style={{ padding: '10px 0', textAlign: 'right' }}>
-                                    <button onClick={() => handleDeleteUnit(u.id)} className="btn btn-sm btn-ghost setup-delete-unit" style={{ padding: '4px 8px', color: '#ef4444' }} title="Delete Unit">
+                                    <button onClick={() => handleDeleteUnit(u)} className="btn btn-sm btn-ghost setup-delete-unit" style={{ padding: '4px 8px', color: '#ef4444' }} title="Delete Unit">
                                       <Trash2 size={16} /><span>Delete</span>
                                     </button>
                                   </td>
@@ -294,7 +405,7 @@ export default function SetupModal({ isOpen, onClose, showToast, properties, uni
                           <tr key={u.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                             <td style={{ padding: '10px 0', fontWeight: 600, color: '#fff' }}>{u.unit_id}</td>
                             <td style={{ padding: '10px 0' }}>{u.tenant_name || '-'}</td>
-                            <td style={{ padding: '10px 0', textAlign: 'right' }}><button onClick={() => handleDeleteUnit(u.id)} className="btn btn-sm btn-ghost setup-delete-unit" style={{ padding: '4px 8px', color: '#ef4444' }} title="Delete Unit"><Trash2 size={16} /><span>Delete</span></button></td>
+                            <td style={{ padding: '10px 0', textAlign: 'right' }}><button onClick={() => handleDeleteUnit(u)} className="btn btn-sm btn-ghost setup-delete-unit" style={{ padding: '4px 8px', color: '#ef4444' }} title="Delete Unit"><Trash2 size={16} /><span>Delete</span></button></td>
                           </tr>
                         ))}</tbody>
                       </table>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -11,7 +11,9 @@ import {
   User,
   Phone,
   DollarSign,
-  ArrowRight
+  ArrowRight,
+  Search,
+  ChevronDown
 } from 'lucide-react';
 import { api } from '../api';
 
@@ -19,6 +21,126 @@ const MONTHS = [
   'january', 'february', 'march', 'april', 'may', 'june',
   'july', 'august', 'september', 'october', 'november', 'december'
 ];
+
+function SearchableUnitDropdown({ units, value, search, onSearchChange, onChange, rowIndex }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const searchInputRef = useRef(null);
+  const selectedUnit = units.find((unit) => String(unit.id) === String(value));
+  const query = search.trim().toLowerCase();
+  const filteredUnits = units.filter((unit) =>
+    !query || [unit.unit_id, unit.tenant_name, unit.property_name]
+      .some((field) => String(field || '').toLowerCase().includes(query))
+  );
+
+  useEffect(() => {
+    if (isOpen) searchInputRef.current?.focus();
+  }, [isOpen]);
+
+  return (
+    <div
+      style={{ position: 'relative', minWidth: 0 }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setIsOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        className="form-select"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          width: '100%',
+          minWidth: 0,
+          gap: 6,
+          padding: '6px 8px',
+          fontSize: '0.8rem',
+          textAlign: 'left',
+          backgroundImage: 'none',
+          cursor: 'pointer'
+        }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {selectedUnit
+            ? `${selectedUnit.unit_id} (${selectedUnit.tenant_name || 'Vacant'})`
+            : 'Select unit...'}
+        </span>
+        <ChevronDown size={15} style={{ flexShrink: 0 }} />
+      </button>
+
+      {isOpen && (
+        <div style={{
+          position: 'absolute',
+          top: 'calc(100% + 4px)',
+          left: 0,
+          width: 'max(100%, 240px)',
+          zIndex: 60,
+          padding: 8,
+          background: '#0f172a',
+          border: '1px solid var(--border-medium)',
+          borderRadius: 'var(--radius-md)',
+          boxShadow: '0 12px 24px rgba(0, 0, 0, 0.45)'
+        }}>
+          <label style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: 8 }} />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={search}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Search unit or tenant..."
+              aria-label={`Search units for allocation row ${rowIndex + 1}`}
+              className="form-input"
+              style={{ width: '100%', minWidth: 0, fontSize: '0.8rem', padding: '6px 8px 6px 26px' }}
+            />
+          </label>
+
+          <div
+            role="listbox"
+            aria-label="Matching units"
+            style={{ maxHeight: 200, overflowY: 'auto', marginTop: 6 }}
+          >
+            {filteredUnits.length > 0 ? filteredUnits.map((unit) => (
+              <button
+                key={unit.id}
+                type="button"
+                role="option"
+                aria-selected={String(unit.id) === String(value)}
+                onClick={() => {
+                  onChange(String(unit.id));
+                  setIsOpen(false);
+                }}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  padding: '8px',
+                  border: 0,
+                  borderRadius: 4,
+                  background: String(unit.id) === String(value) ? 'rgba(99, 102, 241, 0.2)' : 'transparent',
+                  color: '#ffffff',
+                  textAlign: 'left',
+                  cursor: 'pointer'
+                }}
+              >
+                {unit.unit_id} ({unit.tenant_name || 'Vacant'})
+              </button>
+            )) : (
+              <div role="status" style={{ padding: 8, color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                No matching units
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ConfirmationsView({
   units,
@@ -58,6 +180,7 @@ export default function ConfirmationsView({
     setAllocations([
       {
         unit: payment.matched_unit || (units[0]?.id || ''),
+        unitSearch: '',
         amount: Number(payment.amount),
         othersAmount: '',
         othersReason: '',
@@ -77,6 +200,7 @@ export default function ConfirmationsView({
       ...prev,
       {
         unit: units[0]?.id || '',
+        unitSearch: '',
         amount: 0,
         othersAmount: '',
         othersReason: '',
@@ -110,6 +234,16 @@ export default function ConfirmationsView({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!managerComment.trim()) {
+      showToast('Add the comment or note', 'error');
+      return;
+    }
+
+    if (allocations.some((row) => !row.unit)) {
+      showToast('Select a unit for each allocation', 'error');
+      return;
+    }
+
     if (!isMatch) {
       showToast(`Allocated sum must equal UGX ${formatMoney(requiredAmount)}. Current diff: UGX ${formatMoney(difference)}`, 'error');
       return;
@@ -132,7 +266,7 @@ export default function ConfirmationsView({
         })),
       });
 
-      showToast('Payment allocated and submitted to Admin Verification queue!', 'success');
+      showToast('Payment allocation is successfull', 'success');
       setActivePayment(null);
       loadPendingPayments();
       if (onRefreshStats) onRefreshStats();
@@ -329,47 +463,33 @@ export default function ConfirmationsView({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <label className="form-label" style={{ margin: 0 }}>Allocation Breakdown</label>
-                  <button
-                    type="button"
-                    onClick={handleAddRow}
-                    className="btn btn-secondary btn-sm"
-                    style={{ padding: '4px 10px', fontSize: '0.78rem' }}
-                  >
-                    <Plus size={13} />
-                    <span>Split Across Another Unit</span>
-                  </button>
                 </div>
 
-                {allocations.map((row, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.4fr 1fr 0.75fr 0.9fr 0.65fr 0.9fr 1.2fr 36px',
-                      gap: 10,
-                      alignItems: 'center',
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      padding: '10px 12px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-subtle)'
-                    }}
-                  >
+                {allocations.map((row, idx) => {
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1.4fr 1fr 0.75fr 0.9fr 0.65fr 0.9fr 1.2fr 36px',
+                        gap: 10,
+                        alignItems: 'center',
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-subtle)'
+                      }}
+                    >
                     {/* Unit */}
                     <div>
-                      <select
+                      <SearchableUnitDropdown
+                        units={units}
                         value={row.unit}
-                        onChange={(e) => handleRowChange(idx, 'unit', e.target.value)}
-                        className="form-select"
-                        style={{ fontSize: '0.8rem', padding: '6px 8px' }}
-                        required
-                      >
-                        <option value="">Select unit...</option>
-                        {units.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.unit_id} ({u.tenant_name || 'Vacant'})
-                          </option>
-                        ))}
-                      </select>
+                        search={row.unitSearch}
+                        onSearchChange={(value) => handleRowChange(idx, 'unitSearch', value)}
+                        onChange={(value) => handleRowChange(idx, 'unit', value)}
+                        rowIndex={idx}
+                      />
                     </div>
 
                     {/* Amount */}
@@ -469,8 +589,19 @@ export default function ConfirmationsView({
                         </button>
                       )}
                     </div>
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={handleAddRow}
+                  className="btn btn-secondary btn-sm"
+                  style={{ alignSelf: 'flex-start', padding: '4px 10px', fontSize: '0.78rem' }}
+                >
+                  <Plus size={13} />
+                  <span>Split Amount</span>
+                </button>
               </div>
 
               {/* Math Validator Bar */}
@@ -508,7 +639,7 @@ export default function ConfirmationsView({
 
               {/* Manager Note */}
               <div className="form-group">
-                <label className="form-label">Manager Note / Allocation Justification</label>
+                <label className="form-label">Manager Note / Allocation Justification (required)</label>
                 <textarea
                   rows={2}
                   placeholder="e.g., Confirmed with tenant John Doe over phone. Rent payment for October."
@@ -516,6 +647,7 @@ export default function ConfirmationsView({
                   onChange={(e) => setManagerComment(e.target.value)}
                   className="form-textarea"
                   style={{ fontSize: '0.85rem' }}
+                  aria-required="true"
                 />
               </div>
 

@@ -36,7 +36,7 @@ export default function AddUnitModal({
         is_active: true,
       });
 
-      showToast(`Unit ${unitId} created successfully!`, 'success');
+      showToast('The unit has been successfully added', 'success');
       onSuccess();
       onClose();
     } catch (err) {

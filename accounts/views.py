@@ -3,9 +3,9 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import redirect, render
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from .permissions import IsAdmin
 from .forms import ManagerCreationForm
 from .serializers import UserSerializer
 
@@ -19,12 +19,13 @@ def is_admin_or_staff(user):
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAdmin]
 
     def get_queryset(self):
-        if self.request.user.is_staff or self.request.user.role == 'admin':
-            return User.objects.all()
-        return User.objects.filter(id=self.request.user.id)
+        queryset = User.objects.all()
+        if self.action in {'update', 'partial_update', 'destroy'}:
+            queryset = queryset.filter(role='manager')
+        return queryset
 
     @action(detail=True, methods=['post'])
     def set_password(self, request, pk=None):

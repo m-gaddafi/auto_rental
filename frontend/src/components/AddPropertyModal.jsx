@@ -27,7 +27,7 @@ export default function AddPropertyModal({
         is_active: true,
       });
 
-      showToast(`Property "${name}" created successfully!`, 'success');
+      showToast('The property has been successfully added', 'success');
       setName('');
       onSuccess();
       onClose();
